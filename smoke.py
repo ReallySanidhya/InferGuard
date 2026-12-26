@@ -1,6 +1,8 @@
 """Exercise only the InferGuard Compose project launched for this test."""
 import json
 import subprocess
+import tempfile
+from pathlib import Path
 from time import monotonic, sleep
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -46,14 +48,53 @@ def dashboard():
         for p in board["panels"])
 
 
-if __name__ == "__main__":
+def compose(action):
+    subprocess.run(["docker", "compose", "-f", "compose.yaml", "-p", "inferguard",
+                    action, "worker3"], check=True, timeout=30)
+
+
+def drill(controller):
     alert = 'ALERTS{alertname="WorkerUnavailable",alertstate="firing",instance="worker3:8080"}'
     wait_for("three workers processing jobs", healthy)
     wait_for("Grafana dashboard and six queries", dashboard)
+
+    # A missed scrape alone does not justify starting a container.
+    compose("pause")
     try:
-        subprocess.run(["docker", "compose", "stop", "worker3"], check=True)
-        wait_for("worker 3 alert", lambda: query(alert))
-        assert query('up{job="inferguard"}') == {"worker1:8080": 1, "worker2:8080": 1, "worker3:8080": 0}
+        wait_for("paused worker firing alert", lambda: query(alert))
+        result = subprocess.run([controller, "--apply"], capture_output=True,
+                                text=True, timeout=25)
+        print(result.stderr, flush=True)
+        if result.returncode == 0 or "expected one exited container" not in result.stderr or "action=start" in result.stderr:
+            raise RuntimeError("Controller failed to reject a paused container")
+        print("PASS paused worker refused", flush=True)
     finally:
-        subprocess.run(["docker", "compose", "start", "worker3"], check=True)
-    wait_for("processing resumed and alert cleared", lambda: healthy() and not query(alert))
+        compose("unpause")
+    wait_for("pause alert cleared", lambda: healthy() and not query(alert))
+
+    # The supervisor must discover the target itself. No start in the success path.
+    compose("stop")
+    try:
+        wait_for("worker 3 alert", lambda: query(alert))
+        if query('up{job="inferguard"}') != {"worker1:8080": 1, "worker2:8080": 1, "worker3:8080": 0}:
+            raise RuntimeError("Unexpected peer state")
+        preview = subprocess.run([controller], capture_output=True, text=True, check=True, timeout=20)
+        print(preview.stderr, flush=True)
+        if "would start worker3" not in preview.stderr or not query(alert):
+            raise RuntimeError("Dry run did not preserve the incident")
+        start = monotonic()
+        subprocess.run([controller, "--apply"], check=True, timeout=100)
+        wait_for("processing resumed and alert cleared", lambda: healthy() and not query(alert))
+        print(f"PASS controller launch to verified recovery: {monotonic()-start:.2f}s", flush=True)
+    except BaseException:
+        print("FAIL restoring worker3 for cleanup", flush=True)
+        compose("start")
+        raise
+
+
+if __name__ == "__main__":
+    subprocess.run(["go", "test", "-v", "controller.go", "controller_test.go"], check=True)
+    with tempfile.TemporaryDirectory() as directory:
+        binary = str(Path(directory) / "controller")
+        subprocess.run(["go", "build", "-o", binary, "controller.go"], check=True)
+        drill(binary)

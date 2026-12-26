@@ -15,23 +15,35 @@ Open the [Grafana dashboard](http://127.0.0.1:3000/d/inferguard) and [Prometheus
 
 Three independent HTTP workers accept numeric job IDs. Each processes one request at a time with up to seven waiting. A traffic generator maintains two clients per worker. Each job compresses a small payload and waits 40 ms. Prometheus scrapes every two seconds. The dashboard shows reachability, completions, queue depth, mean latency, rejections and unavailable workers.
 
-### Run an outage drill
+### Guarded recovery with Go
 
-With the stack running and Python 3.9+ installed, run `python3 smoke.py`. This deliberately stops **worker3** in the local InferGuard Compose project, checks the other two targets and the firing alert, then starts worker3 and verifies that traffic resumes and the alert clears. It also checks the six dashboard queries through Grafana. To walk through the outage yourself instead, run these separately.
+Use Go 1.22+ and Python 3.9+ on a Linux or macOS host with Docker Compose. Run from the repository root. The controller uses the Docker CLI on the host. No container receives the Docker socket.
 
 ```sh
-docker compose stop worker3
-# Wait about 10 seconds and inspect WorkerUnavailable in Prometheus.
-docker compose start worker3
-# Watch reachability return to 1 and throughput recover.
-docker compose down
+# Snapshot only. No container changes.
+go run controller.go
+
+# Full drill, including Go policy tests and a live outage.
+python3 smoke.py
 ```
 
-The drill explicitly restarts a stopped container. Compose separately retries failed process exits up to three times. Alerts are visible in Prometheus and do not trigger a controller or send notifications. The generator does not retry lost jobs. The Python experiment below tests retries separately.
+The drill deliberately pauses worker 3, checks that the controller refuses to start it, then unpauses it. Next it stops worker 3, verifies a read-only recommendation and launches the armed controller. The controller identifies the target from Prometheus and starts it. A Python fallback restores the stopped worker only on failure and fails the drill. The reported duration starts at controller launch after the alert is already firing. It excludes detection time.
+
+| Evidence | Decision |
+| --- | --- |
+| Missing or stale worker scrapes, multiple outages, idle peers or mismatched alerts | Withhold action |
+| One firing WorkerUnavailable alert with a paused or running container | Escalate for review |
+| One unreachable worker, two peers completing jobs, and a matching exited container | Recheck telemetry, then start the affected worker once if armed |
+| Two distinct healthy scrapes with positive throughput and the alert cleared | Report recovery |
+
+To watch the controller independently, run `go run controller.go --apply` in one terminal after the stack is healthy. In another terminal run `docker compose stop worker3`. Watch the dashboard and controller log. Run `docker compose down` after the experiment.
+
+**Scope.** An armed invocation watches for up to 90 seconds and can start any one of the three lab workers. Use a single controller and avoid planned maintenance during that window. An exited container may have been stopped intentionally. The controller cannot infer the underlying reason for an exit. The budget is per invocation and there is no distributed lock. Compose can independently retry failed process exits. The traffic generator drops failed jobs. The separate Python process experiment below tests retries.
 
 ### Checks
 
 ```sh
+go test -v controller.go controller_test.go
 docker compose config -q
 python3 -m unittest discover -v
 node --test test.js
