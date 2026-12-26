@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InferGuard · Recovery comparison</title>
+<style>
+body{background:#091119;color:#eef6fa;font:16px system-ui;margin:4vh auto;width:min(94%,1080px)}
+header,section{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid #304152;font-size:20px}
+article{flex:1;min-width:min(300px,90%);background:#101c28;border:1px solid #263746;padding:20px;border-radius:14px}
+h1{letter-spacing:-.04em;font-size:clamp(26px,4vw,40px);margin-bottom:6px}
+p,small{color:#a4bbcb;line-height:1.5}b{color:#64e6c2}article:first-child b{color:#ffbd82}
+strong{display:block;font-size:32px;margin:10px 0}svg{width:100%;display:block;margin:12px 0}
+input{width:100%;accent-color:#64e6c2}time{font:13px monospace;display:inline-block;width:75px;color:#a4bbcb}
+li{margin:9px 0;font-size:14px}ul{padding:0;list-style:none}a{color:#64e6c2}
+</style>
+<header><b>◈ InferGuard</b><small>LOCAL PROCESS LAB &nbsp; / &nbsp; CRASH RECOVERY</small></header>
+<h1>How quickly did worker 3 catch up?</h1>
+<p id="intro">Run python3 lab.py and open the generated index.html to view your measurements.</p>
+<section></section>
+<div id="controls" hidden>
+<p><label for="cursor">Inspect worker 3 by request ID</label> · <b id="position"></b></p>
+<input id="cursor" type="range" min="0" value="15">
+<p>Both plots share the same vertical scale. The dashed line marks the failed request. Recovery requires three consecutive completions under 100 ms with an empty worker queue. P95 covers the entire fleet.</p>
+<a href="results.json" download>Download raw measurements ↓</a></div>
+<script>
+const runs=/*TRIALS*/[];
+const $=id=>document.getElementById(id);
+if(runs.length){
+  const rows=runs.map(r=>r.requests.filter(x=>x.worker===3));
+  const peak=Math.ceil(Math.max(...rows.flat().map(x=>x.latency_ms))/100)*100;
+  const cursor=$('cursor');
+  cursor.max=rows[0].length-1;
+  $('controls').hidden=false;
+  $('intro').textContent='Two local runs · 270 jobs each · 45 jobs/s · Synthetic workload with a real subprocess exit on request 47';
+  function draw(){
+    const k=Number(cursor.value);
+    $('position').textContent='#'+rows[0][k].id;
+    document.querySelector('section').innerHTML=runs.map((run,i)=>{
+      const color=i?'#64e6c2':'#ffbd82';
+      const x=j=>5+450*j/(rows[i].length-1);
+      const y=j=>155-148*rows[i][j].latency_ms/peak;
+      const points=rows[i].map((_,j)=>x(j)+','+y(j)).join(' ');
+      return `<article><b>${i?'Immediate restart':'Fixed 1 s delay'}</b>
+      <strong>${run.recovery_ms==null?'Unverified':run.recovery_ms+' ms'}</strong>
+      <small>Crash to verified recovery · Fleet P95 ${run.p95_ms} ms</small>
+      <p>Worker 3 latency · 0–${peak} ms</p>
+      <svg viewBox="0 0 460 162" role="img" aria-label="Worker 3 latency in milliseconds">
+      <path d="M5 155H455 M5 81H455 M5 7H455" stroke="#304355"/>
+      <path d="M${x(15)} 0V155" stroke="#b2bfcb" stroke-dasharray="4 4"/>
+      <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.5"/>
+      <circle cx="${x(k)}" cy="${y(k)}" r="5" fill="white"/></svg>
+      <b>Job #${rows[i][k].id} · ${rows[i][k].latency_ms} ms</b>
+      <ul>${run.events.map(e=>'<li><time>'+ (e.ms/1000).toFixed(3)+' s</time>'+e.text+'</li>').join('')}</ul></article>`;
+    }).join('');
+  }
+  cursor.oninput=draw;
+  draw();
+}
+</script></html>
