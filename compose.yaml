@@ -1,0 +1,39 @@
+name: inferguard
+x-worker: &worker
+  build: .
+  read_only: true
+  restart: "on-failure:3"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health',timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 3
+services:
+  worker1: *worker
+  worker2: *worker
+  worker3: *worker
+  traffic:
+    build: .
+    command: ["python", "traffic.py"]
+    read_only: true
+    depends_on: [worker1, worker2, worker3]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /opt/boards/inferguard.json
+    volumes:
+      - ./datasource.yml:/etc/grafana/provisioning/datasources/inferguard.yaml:ro
+      - ./boards.yml:/etc/grafana/provisioning/dashboards/inferguard.yaml:ro
+      - ./inferguard.json:/opt/boards/inferguard.json:ro

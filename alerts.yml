@@ -1,0 +1,14 @@
+groups:
+  - name: worker-health
+    rules:
+      - alert: WorkerUnavailable
+        expr: up{job="inferguard"} == 0
+        for: 4s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Worker {{ $labels.instance }} is unreachable'
+      - alert: QueueRejectingJobs
+        expr: increase(inferguard_rejected_total[30s]) > 0
+        annotations:
+          summary: 'Queue full on {{ $labels.instance }}'

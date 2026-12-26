@@ -1,6 +1,43 @@
 # InferGuard
 
-A local reliability lab for inference infrastructure. Run a real worker crash and inspect how a restart policy affects queued requests, or explore configuration drift in the browser simulator. Both experiments run offline without a GPU, paid API or external packages.
+A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. The workload is synthetic. No GPU, cloud account or model API is required.
+
+## Live monitoring with Docker Compose
+
+From the repository root, run the following with Docker and a recent Compose plugin. Initial startup downloads the Python, Prometheus and Grafana images.
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Open the [Grafana dashboard](http://127.0.0.1:3000/d/inferguard) and [Prometheus alerts](http://127.0.0.1:9090/alerts). Allow 20 seconds for the rate plots to populate. Only these two ports are published, both on loopback. Grafana allows anonymous local viewing. Keep the stack on a trusted development machine.
+
+Three independent HTTP workers accept numeric job IDs. Each processes one request at a time with up to seven waiting. A traffic generator maintains two clients per worker. Each job compresses a small payload and waits 40 ms. Prometheus scrapes every two seconds. The dashboard shows reachability, completions, queue depth, mean latency, rejections and unavailable workers.
+
+### Run an outage drill
+
+With the stack running and Python 3.9+ installed, run `python3 smoke.py`. This deliberately stops **worker3** in the local InferGuard Compose project, checks the other two targets and the firing alert, then starts worker3 and verifies that traffic resumes and the alert clears. It also checks the six dashboard queries through Grafana. To walk through the outage yourself instead, run these separately.
+
+```sh
+docker compose stop worker3
+# Wait about 10 seconds and inspect WorkerUnavailable in Prometheus.
+docker compose start worker3
+# Watch reachability return to 1 and throughput recover.
+docker compose down
+```
+
+The drill explicitly restarts a stopped container. Compose separately retries failed process exits up to three times. Alerts are visible in Prometheus and do not trigger a controller or send notifications. The generator does not retry lost jobs. The Python experiment below tests retries separately.
+
+### Checks
+
+```sh
+docker compose config -q
+python3 -m unittest discover -v
+node --test test.js
+```
+
+The HTTP tests use socket pairs without opening a network port. The following two experiments run offline without Docker or external Python packages.
 
 ## Experiment 1 — Process recovery
 

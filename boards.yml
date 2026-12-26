@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: InferGuard
+    type: file
+    options:
+      path: /opt/boards
