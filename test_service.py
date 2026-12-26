@@ -32,6 +32,11 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("inferguard_queued 0\n", data)
         self.assertGreater(self.worker.seconds, 0.03)
 
+    def test_delay_metric_tracks_configuration(self):
+        for value in (40, 160, 40):
+            self.worker.delay_ms = value
+            self.assertIn(f"inferguard_service_delay_ms {value}\n", self.request("GET", "/metrics")[1])
+
     def test_full_queue(self):
         with self.worker.slots:
             self.assertEqual(self.request("POST", "/jobs", b"1")[0], 429)
@@ -46,7 +51,7 @@ class ServiceTests(unittest.TestCase):
     def test_dashboard_series(self):
         import re
         board = json.loads(Path(__file__).with_name("inferguard.json").read_text())
-        self.assertEqual(len(board["panels"]), 6)
+        self.assertEqual(len(board["panels"]), 8)
         for panel in board["panels"]:
             for metric in re.findall(r"inferguard_\w+", panel["targets"][0]["expr"]):
                 self.assertIn(metric+" ", self.worker.metrics())

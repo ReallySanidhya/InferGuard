@@ -13,7 +13,33 @@ docker compose ps
 
 Open the [Grafana dashboard](http://127.0.0.1:3000/d/inferguard) and [Prometheus alerts](http://127.0.0.1:9090/alerts). Allow 20 seconds for the rate plots to populate. Only these two ports are published, both on loopback. Grafana allows anonymous local viewing. Keep the stack on a trusted development machine.
 
-Three independent HTTP workers accept numeric job IDs. Each processes one request at a time with up to seven waiting. A traffic generator maintains two clients per worker. Each job compresses a small payload and waits 40 ms. Prometheus scrapes every two seconds. The dashboard shows reachability, completions, queue depth, mean latency, rejections and unavailable workers.
+Three independent HTTP workers accept numeric job IDs. Each processes one request at a time with up to seven waiting. A traffic generator maintains two clients per worker. Each job compresses a small payload and waits 40 ms. Prometheus scrapes every two seconds. The dashboard shows reachability, completions, queue depth, mean latency, rejections, unavailable workers, configured delay and recent rejection counts.
+
+### Two incidents, two different responses
+
+The Go controller compares live configuration, throughput and queue rejections. The full drill below runs both experiments after the outage checks. It compares Docker container IDs and start times before and after both experiments.
+
+| Experiment | Evidence | Decision |
+| --- | --- | --- |
+| Slow worker | A single worker changes from 40 to 160 ms, a drift alert fires and throughput drops below half the peer average | Restore 40 ms in place after rechecking evidence. Verify at least 12 jobs/s on two fresh scrapes. |
+| Traffic burst | Two or more workers reject jobs during a 10-second window | Recommend a capacity review and leave the workers unchanged. The generator backs off after HTTP 429. |
+| Local saturation | One worker rejects jobs | Inspect routing before scaling. |
+| Conflicting evidence | Drift and queue pressure overlap, or multiple configurations change | Withhold automatic changes. |
+
+For a live demo, wait for normal traffic and run one experiment at a time from the repository root. The signals below target the Python entrypoints in this lab's Linux containers only.
+
+```sh
+# Change worker 2's artificial service delay. Wait for WorkerDelayDrift.
+docker compose exec -T worker2 python -c 'import os,signal; os.kill(1,signal.SIGUSR1)'
+go run controller.go --apply
+
+# After recovery, raise demand to 12 clients per worker for up to 60 seconds.
+docker compose exec -T traffic python -c 'import os,signal; os.kill(1,signal.SIGUSR1)'
+# Wait for rejection counters to increase across the fleet.
+go run controller.go --apply
+```
+
+To end either experiment manually, repeat its Docker command with SIGUSR2. The delay change persists until reset or container restart. The controller only knows how to reset this specific lab parameter. Queue rejections indicate saturation but cannot establish why demand changed. The lab does not provision extra capacity.
 
 ### Guarded recovery with Go
 
@@ -38,7 +64,7 @@ The drill deliberately pauses worker 3, checks that the controller refuses to st
 
 To watch the controller independently, run `go run controller.go --apply` in one terminal after the stack is healthy. In another terminal run `docker compose stop worker3`. Watch the dashboard and controller log. Run `docker compose down` after the experiment.
 
-**Scope.** An armed invocation watches for up to 90 seconds and can start any one of the three lab workers. Use a single controller and avoid planned maintenance during that window. An exited container may have been stopped intentionally. The controller cannot infer the underlying reason for an exit. The budget is per invocation and there is no distributed lock. Compose can independently retry failed process exits. The traffic generator drops failed jobs. The separate Python process experiment below tests retries.
+**Scope.** An armed invocation watches for up to 90 seconds and can start one exited worker or reset one known delay change. Use a single controller and avoid planned maintenance during that window. An exited container may have been stopped intentionally. The controller cannot infer the underlying reason for an exit. The budget is per invocation and there is no distributed lock. Compose can independently retry failed process exits. The traffic generator drops failed jobs. The separate Python process experiment below tests retries.
 
 ### Checks
 

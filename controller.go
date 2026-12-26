@@ -21,6 +21,7 @@ type series map[string]float64
 
 type snapshot struct {
 	up, timestamps, rates, alerts series
+	delay, rejected, drift series
 }
 
 var workers = []string{"worker1", "worker2", "worker3"}
@@ -79,6 +80,9 @@ func observe(ctx context.Context) (snapshot, error) {
 		{&s.up, `up{job="inferguard"}`},
 		{&s.rates, `rate(inferguard_completed_total{job="inferguard"}[10s])`},
 		{&s.alerts, `ALERTS{job="inferguard",alertname="WorkerUnavailable",alertstate="firing"}`},
+		{&s.delay, `inferguard_service_delay_ms{job="inferguard"}`},
+		{&s.rejected, `increase(inferguard_rejected_total{job="inferguard"}[10s])`},
+		{&s.drift, `ALERTS{job="inferguard",alertname="WorkerDelayDrift",alertstate="firing"}`},
 		{&s.timestamps, `timestamp(up{job="inferguard"})`},
 	} {
 		data, err := query(ctx, q.expr)
@@ -95,7 +99,8 @@ func diagnose(s snapshot, now float64) (string, string) {
 	if len(s.up) != len(workers) || len(s.timestamps) != len(workers) {
 		return "", "incomplete inventory"
 	}
-	target := ""
+	target, changed := "", ""
+	busy := 0
 	for _, w := range workers {
 		value, ok := s.up[w]
 		stamp, seen := s.timestamps[w]
@@ -109,12 +114,50 @@ func diagnose(s snapshot, now float64) (string, string) {
 			}
 			target = w
 		case 1:
+			delay, configured := s.delay[w]
+			rejected, measured := s.rejected[w]
+			if !configured || !measured || rejected < 0 {
+				return "", "missing worker metrics"
+			}
+			if rejected > 0 {
+				busy++
+			}
+			if delay != 40 {
+				if changed != "" || delay != 160 {
+					return "", "unexpected configuration, review required"
+				}
+				changed = w
+			}
 			if s.rates[w] <= 0 {
 				return "", "peer throughput unconfirmed"
 			}
 		default:
 			return "", "invalid health value"
 		}
+	}
+	if busy > 0 {
+		if changed != "" || target != "" || len(s.drift)+len(s.alerts) > 0 {
+			return "", "mixed incident, review required"
+		}
+		if busy >= 2 {
+			return "", "fleet saturation, review capacity or reduce admission"
+		}
+		return "", "isolated queue saturation, inspect routing"
+	}
+	if changed != "" || len(s.drift) > 0 {
+		if changed == "" || target != "" || len(s.alerts) != 0 || len(s.drift) != 1 || s.drift[changed] != 1 {
+			return "", "conflicting or pending drift evidence"
+		}
+		peerRate := 0.0
+		for _, w := range workers {
+			if w != changed {
+				peerRate += s.rates[w]
+			}
+		}
+		if s.rates[changed] >= peerRate/4 {
+			return "", "drift without confirmed throughput loss"
+		}
+		return changed, "isolated delay drift"
 	}
 	if target == "" && len(s.alerts) == 0 {
 		return "", "healthy"
@@ -132,7 +175,7 @@ func compose(ctx context.Context, args ...string) (string, error) {
 }
 
 func control(ctx context.Context, apply bool) error {
-	var started, previous string
+	var started, previous, action string
 	var lastStamp float64
 	clean := 0
 	for {
@@ -146,7 +189,7 @@ func control(ctx context.Context, apply bool) error {
 			previous = reason
 		}
 		if started != "" {
-			if reason != "healthy" {
+			if reason != "healthy" || (action == "reset-delay" && s.rates[started] < 12) {
 				clean = 0
 			} else if s.timestamps[started] > lastStamp {
 				lastStamp = s.timestamps[started]
@@ -158,12 +201,19 @@ func control(ctx context.Context, apply bool) error {
 				}
 			}
 		} else if target != "" {
+			action = "start"
+			expected := "exited"
+			args := []string{"start", target}
+			if reason == "isolated delay drift" {
+				action, expected = "reset-delay", "running"
+				args = []string{"exec", "-T", target, "python", "-c", "import os,signal; os.kill(1, signal.SIGUSR2)"}
+			}
 			state, err := compose(ctx, "ps", "--all", "--format", "{{.State}}", target)
-			if err != nil || state != "exited" {
-				return fmt.Errorf("review required: %s state=%q, expected one exited container", target, state)
+			if err != nil || state != expected {
+				return fmt.Errorf("review required: %s state=%q, expected one %s container", target, state, expected)
 			}
 			if !apply {
-				log.Printf("dry run: would start %s", target)
+				log.Printf("dry run: would %s %s", action, target)
 				return nil
 			}
 			// Refresh evidence immediately before the only allowed write.
@@ -171,15 +221,18 @@ func control(ctx context.Context, apply bool) error {
 			if err != nil {
 				return err
 			}
-			if next, _ := diagnose(fresh, float64(time.Now().UnixMilli())/1000); next != target {
+			if next, why := diagnose(fresh, float64(time.Now().UnixMilli())/1000); next != target || why != reason {
 				return errors.New("review required: evidence changed")
 			}
-			log.Printf("action=start worker=%s state=exited", target)
-			if _, err := compose(ctx, "start", target); err != nil {
-				return fmt.Errorf("start failed: %w", err)
+			log.Printf("action=%s worker=%s state=%s", action, target, state)
+			if _, err := compose(ctx, args...); err != nil {
+				return fmt.Errorf("%s failed: %w", action, err)
 			}
 			started = target
 			lastStamp = fresh.timestamps[target]
+		} else if strings.Contains(reason, "saturation") || strings.Contains(reason, "review required") {
+			log.Print("withholding changes")
+			return nil
 		} else if !apply {
 			log.Print("dry run: no action")
 			return nil
@@ -193,7 +246,7 @@ func control(ctx context.Context, apply bool) error {
 }
 
 func main() {
-	apply := flag.Bool("apply", false, "arm one start for up to 90 seconds in the local lab")
+	apply := flag.Bool("apply", false, "arm one recovery action for up to 90 seconds in the local lab")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()

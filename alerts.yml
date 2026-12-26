@@ -12,3 +12,10 @@ groups:
         expr: increase(inferguard_rejected_total[30s]) > 0
         annotations:
           summary: 'Queue full on {{ $labels.instance }}'
+      - alert: WorkerDelayDrift
+        expr: inferguard_service_delay_ms{job="inferguard"} != 40
+        for: 4s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Service delay differs from 40 ms on {{ $labels.instance }}'

@@ -205,6 +205,72 @@
           }
         }
       ]
+    },
+    {
+      "id": 7,
+      "title": "Configured service delay · expected 40 ms",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ig-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "inferguard_service_delay_ms",
+          "legendFormat": "{{instance}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ig-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Rejections over 10 seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ig-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(inferguard_rejected_total[10s])",
+          "legendFormat": "{{instance}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ig-prom"
+          }
+        }
+      ]
     }
   ]
 }

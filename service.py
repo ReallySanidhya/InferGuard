@@ -1,4 +1,5 @@
 """One bounded, single-lane worker per container. No administrative HTTP API."""
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, BoundedSemaphore
 from time import monotonic, sleep
@@ -13,6 +14,7 @@ class Lane:
         self.lock = Lock()
         self.waiting = self.completed = self.rejected = 0
         self.seconds = 0.0
+        self.delay_ms = 40
 
     def run(self, request_id):
         start = monotonic()
@@ -27,7 +29,7 @@ class Lane:
                 with self.lock:
                     self.waiting -= 1
                 result = process(request_id)
-                sleep(0.04)
+                sleep(self.delay_ms / 1000)
                 with self.lock:
                     self.completed += 1
                     self.seconds += monotonic() - start
@@ -38,6 +40,7 @@ class Lane:
     def metrics(self):
         with self.lock:
             values = [
+                ("service_delay_ms", "gauge", self.delay_ms),
                 ("queued", "gauge", self.waiting),
                 ("completed_total", "counter", self.completed),
                 ("rejected_total", "counter", self.rejected),
@@ -89,4 +92,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     with ThreadingHTTPServer(("0.0.0.0", 8080), Handler) as server:
         server.worker = Lane()
+        # Lab-only signals change one parameter without restarting the worker.
+        signal.signal(signal.SIGUSR1, lambda *_: setattr(server.worker, "delay_ms", 160))
+        signal.signal(signal.SIGUSR2, lambda *_: setattr(server.worker, "delay_ms", 40))
         server.serve_forever()
