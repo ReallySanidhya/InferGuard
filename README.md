@@ -2,6 +2,34 @@
 
 A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. The workload is synthetic. No GPU, cloud account or model API is required.
 
+## Kubernetes routing and rollback with Argo Workflows
+
+What happens if a candidate passes its health probe but returns incorrect results? Run the isolated drill with Docker, Kind, kubectl, curl and Python 3.9+. It downloads Argo Workflows v3.7.12 and builds a local Python worker image. Allow several minutes for image downloads.
+
+```sh
+python3 -m unittest -v test_kube
+bash kind-drill.sh
+```
+
+The script creates a dedicated Kind cluster named **inferguard-ci** with a temporary kubeconfig. It refuses to reuse an existing cluster with that name and deletes its test cluster on exit. It does not need the Compose stack.
+
+```mermaid
+flowchart TD
+  A[Check stable results] --> C[Switch live Service selector]
+  B[Check candidate readiness] --> C
+  C --> D[Verify revision and three job results]
+  D -->|Correct| E[Keep candidate]
+  D -->|Incorrect| F[Restore stable selector]
+  F --> G[Verify stable results]
+```
+
+The Python planner in [kube_lab.py](kube_lab.py) validates dependencies and topologically sorts them into an Argo DAG. Argo schedules the first two checks independently. [kube_step.py](kube_step.py) changes the selector only if the previous selector and Kubernetes resource version still match. Workflow pods have permission to read and patch **ig-live** and submit Argo task results. Worker pods have no mounted API token.
+
+1. **Rollback drill.** The broken revision returns HTTP 200 but produces an incorrect result for job 17. The workflow must fail at verification and its exit handler must restore stable routing. The harness checks the failure log, Service selector and fresh jobs.
+2. **Promotion drill.** The healthy candidate must pass verification and remain selected. The harness sends three more jobs through the live Service to confirm it.
+
+This is a synthetic, full traffic switch in a disposable cluster. It is separate from the Go controller and its Prometheus alerts. No production traffic or model weights are involved.
+
 ## Live monitoring with Docker Compose
 
 From the repository root, run the following with Docker and a recent Compose plugin. Initial startup downloads the Python, Prometheus and Grafana images.
