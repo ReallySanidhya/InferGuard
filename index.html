@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InferGuard · Incident lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091119;color:#eff4f8;font:15px system-ui;--mint:#64e6c2;--line:#263746}
+main{width:min(1120px,93%);margin:24px auto}header,nav,.row,.stats{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:20px;font-size:21px;font-weight:650}
+em{color:var(--mint);font-style:normal}small,time,footer{color:#9db2c4;font:12px ui-monospace,monospace;letter-spacing:.04em}
+.push{margin-left:auto}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;margin:24px 0}
+button,select{background:#152534;border:1px solid #354758;color:inherit;font:inherit;padding:11px 15px;border-radius:8px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button:disabled,select:disabled{opacity:.5;cursor:default}
+#inject{background:var(--mint);color:#06251e;font-weight:650}section{background:#101c28;border:1px solid var(--line);border-radius:14px;padding:21px}
+.stats{justify-content:space-between;margin:20px 0}strong{display:block;font-size:28px;margin-top:5px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}h2{font-size:17px;margin:0 0 14px}
+svg{display:block;width:100%;margin:15px 0;background:repeating-linear-gradient(#253849 0 1px,transparent 1px 25%)}
+table{width:100%;border-collapse:collapse;text-align:right;font:14px ui-monospace,monospace}td,th{padding:12px 0;border-top:1px solid var(--line)}th{color:#9db2c4;font-size:12px}td:first-child,th:first-child{text-align:left}
+article{border-left:2px solid #34546b;padding:0 0 16px 15px}article:first-child{border-color:var(--mint)}
+p{margin:5px 0;color:#b0c4d3;line-height:1.45}time{margin-right:12px}footer{margin:16px 0;line-height:1.6}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats div{width:45%}nav{gap:7px}section{padding:14px}header small{font-size:10px}}
+</style>
+<main>
+<header><em>◈</em> InferGuard <small class="push">LOCAL SIMULATION · <span id="clock"></span></small></header>
+<div class="row"><h1>Inference incident lab</h1><b class="push" role="status" id="phase"></b></div>
+<nav><select id="scenario" aria-label="Fault scenario"><option value="drift">Configuration drift</option><option value="surge">Traffic surge</option><option value="mixed">Drift under load</option></select>
+<button id="inject">Inject fault</button><button id="reset">Reset</button><button class="push" id="save">Export JSON ↓</button></nav>
+<section class="stats" id="stats"></section>
+<div class="grid">
+<section><div class="row"><b>Queued requests</b><small class="push" id="peak"></small></div>
+<svg viewBox="0 0 600 155" role="img" aria-label="Backlog over the last 30 simulated seconds">
+<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#64e6c2" stop-opacity=".35"/><stop offset="1" stop-color="#64e6c2" stop-opacity=".01"/></linearGradient></defs>
+<polygon id="area" fill="url(#fade)"/><polyline id="line" fill="none" stroke="#64e6c2" stroke-width="3" stroke-linejoin="round"/></svg>
+<div class="row"><small>−30 s</small><small class="push">NOW</small></div>
+<h2 style="margin-top:24px">Replica capacity</h2>
+<table><thead><tr><th>Worker</th><th>Limit/s</th><th>Served/s</th><th>Queued</th></tr></thead><tbody id="workers"></tbody></table>
+</section>
+<section><h2>Incident timeline</h2><div id="events"></div><p id="hint">Choose a scenario and inject a fault. The controller checks whether the remaining workers could carry the full load before changing capacity.</p></section>
+</div>
+<footer>Simulated FIFO queues · 16 requests/s per healthy replica · P95 measures queue wait for requests completed this tick. Reset starts a fresh run.</footer>
+</main>
+<script src="engine.js"></script>
+<script>
+const el = id=>document.getElementById(id);
+let lab;
+function render(){
+  const s=lab.samples.at(-1);
+  el('phase').textContent='● '+lab.phase;
+  el('phase').style.color=['Monitoring','Recovered'].includes(lab.phase)?'#64e6c2':'#ffc078';
+  el('clock').textContent='T+'+lab.time+'s';
+  el('hint').hidden=el('scenario').disabled=el('inject').disabled=lab.phase!=='Monitoring';
+  el('stats').innerHTML=[['INCOMING / S',s.rate],['SERVED / S',s.served],['QUEUED',s.backlog],['P95 WAIT',s.p95===null?'—':s.p95+' s']]
+    .map(([name,value])=>'<div><small>'+name+'</small><strong>'+value+'</strong></div>').join('');
+  const values=lab.samples.slice(-31).map(x=>x.backlog);
+  const peak=Math.max(...values);
+  el('peak').textContent='WINDOW PEAK  '+peak;
+  const points=values.map((v,i)=>[i*20,151-145*v/Math.max(30,peak)].join(',')).join(' ');
+  el('line').setAttribute('points',points);
+  el('area').setAttribute('points','0,155 '+points+' 600,155');
+  el('workers').innerHTML=lab.workers.map(w=>'<tr><td style="color:'+(w.slots===lab.limit?'#64e6c2':'#ffc078')+'">● gpu-0'+w.id+'</td><td>'+w.slots+'</td><td>'+w.served+'</td><td>'+w.queue.length+'</td></tr>').join('');
+  el('events').innerHTML=lab.events.map(e=>'<article><time>T+'+e.time+'s</time><b>'+e.phase+'</b><p>'+e.message+'</p></article>').join('');
+}
+function reset(){
+  lab=new Lab();
+  for(let i=0;i<31;i++) lab.tick();
+  render();
+}
+el('inject').onclick=()=>{lab.inject(el('scenario').value);render()};
+el('reset').onclick=reset;
+el('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({simulation:true,scenario:lab.start?el('scenario').value:null,events:lab.events,samples:lab.samples},null,2)],{type:'application/json'}));
+  link.download='inferguard-'+lab.time+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+reset();
+setInterval(()=>{
+  if(!['Recovered','Review'].includes(lab.phase)){lab.tick();render()}
+},1000);
+</script></html>
