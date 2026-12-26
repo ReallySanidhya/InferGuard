@@ -1,0 +1,22 @@
+name: Kubernetes recovery
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_kube
+      - name: Install Kind
+        run: |
+          base=https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0
+          curl -fsSL --retry 3 "$base/kind-linux-amd64" -o kind-linux-amd64
+          curl -fsSL --retry 3 "$base/kind-linux-amd64.sha256sum" | sha256sum -c -
+          install -m 755 kind-linux-amd64 "$RUNNER_TEMP/kind"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Verify Argo rollback and promotion
+        run: bash kind-drill.sh
