@@ -30,7 +30,7 @@ class Decoder:
         self.lock = Lock()
         self.available = True
 
-    def tokens(self, prompt):
+    def tokens(self, prompt, choices=None):
         np = self.np
         ids = self.tokenizer.encode(prompt).ids
         offset = 0
@@ -46,6 +46,14 @@ class Decoder:
             logits = outputs["logits"][0, -1]
             if not np.isfinite(logits).all():
                 raise RuntimeError("Non-finite token logits")
+            if choices is not None:
+                # Constrained next-token selection. Only expose a tool index.
+                options = [self.tokenizer.encode(label, add_special_tokens=False).ids
+                           for label in choices]
+                if not options or any(len(option) != 1 for option in options):
+                    raise ValueError("Each choice must map to a single token")
+                yield int(logits[[option[0] for option in options]].argmax())
+                return
             token = int(logits.argmax())
             yield token
             ids = [token]

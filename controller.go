@@ -176,6 +176,19 @@ func compose(ctx context.Context, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
+var expectedPlan = flag.String("expect", "", "only execute this exact action:worker in Compose mode")
+
+func matchesPlan(target, reason, plan string) bool {
+	if plan == "" {
+		return true
+	}
+	if target != "worker1" && target != "worker2" && target != "worker3" {
+		return false
+	}
+	return (reason == "isolated scrape failure" && plan == "start:"+target) ||
+		(reason == "isolated delay drift" && plan == "reset-delay:"+target)
+}
+
 func control(ctx context.Context, apply bool) error {
 	var started, previous, action string
 	var lastStamp float64
@@ -186,6 +199,9 @@ func control(ctx context.Context, apply bool) error {
 			return fmt.Errorf("review required: %w", err)
 		}
 		target, reason := diagnose(s, float64(time.Now().UnixMilli())/1000)
+		if started == "" && !matchesPlan(target, reason, *expectedPlan) {
+			return errors.New("review required: requested plan does not match fresh diagnosis")
+		}
 		if reason != previous {
 			log.Printf("diagnosis=%q target=%q", reason, target)
 			previous = reason
@@ -315,6 +331,9 @@ func main() {
 	defer cancel()
 	run := control
 	if *argo {
+		if *expectedPlan != "" {
+			log.Fatal("Compose plan cannot authorize an Argo change")
+		}
 		run = argoRecovery
 	}
 	if err := run(ctx, *apply); err != nil {

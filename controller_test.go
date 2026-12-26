@@ -76,3 +76,21 @@ func TestCapacityAndDrift(t *testing.T) {
 		})
 	}
 }
+
+func TestPlanBinding(t *testing.T) {
+	for _, tc := range []struct {
+		worker, why, plan string
+		want bool
+	}{
+		{"worker2", "isolated delay drift", "reset-delay:worker2", true},
+		{"worker2", "isolated delay drift", "reset-delay:worker3", false},
+		{"worker2", "isolated delay drift", "start:worker2", false},
+		{"worker3", "isolated scrape failure", "start:worker3", true},
+		{"", "healthy", "start:worker3", false},
+		{"worker4", "isolated scrape failure", "start:worker4", false},
+	} {
+		if matchesPlan(tc.worker, tc.why, tc.plan) != tc.want {
+			t.Fatalf("unexpected authorization for %+v", tc)
+		}
+	}
+}

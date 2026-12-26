@@ -1,5 +1,6 @@
 """Exercise only the InferGuard Compose project launched for this test."""
 import json
+import investigate
 import subprocess
 import tempfile
 from pathlib import Path
@@ -53,15 +54,31 @@ def compose(action):
                     action, "worker3"], check=True, timeout=30)
 
 
+def investigation(expected, controller=None):
+    report = investigate.investigate()
+    if controller and report["status"] == expected:
+        investigate.submit(report, [controller])
+    investigate.save(report, "inferguard-reports")
+    if report["status"] != expected:
+        raise RuntimeError(f"Expected {expected}, got {report['status']}")
+    if expected in ("outage", "drift", "saturation") and len(report["trace"]) != 2:
+        raise RuntimeError("Missing model tool choices")
+    if controller and report["outcome"] != "Recovery verified":
+        raise RuntimeError(report.get("controller", "No recovery"))
+    return report
+
+
 def drill(controller):
     alert = 'ALERTS{alertname="WorkerUnavailable",alertstate="firing",instance="worker3:8080"}'
     wait_for("three workers processing jobs", healthy)
     wait_for("Grafana dashboard and eight queries", dashboard)
 
+    investigation("healthy")
     # A missed scrape alone does not justify starting a container.
     compose("pause")
     try:
         wait_for("paused worker firing alert", lambda: query(alert))
+        investigation("review")
         result = subprocess.run([controller, "--apply"], capture_output=True,
                                 text=True, timeout=25)
         print(result.stderr, flush=True)
@@ -78,6 +95,13 @@ def drill(controller):
         wait_for("worker 3 alert", lambda: query(alert))
         if query('up{job="inferguard"}') != {"worker1:8080": 1, "worker2:8080": 1, "worker3:8080": 0}:
             raise RuntimeError("Unexpected peer state")
+        if investigation("outage")["plan"] != "start:worker3":
+            raise RuntimeError("Unexpected outage plan")
+        wrong = subprocess.run([controller, "--apply", "--expect", "start:worker1"],
+                               capture_output=True, text=True, timeout=15)
+        if not wrong.returncode or "requested plan does not match" not in wrong.stderr or "action=" in wrong.stderr:
+            raise RuntimeError("Incorrect target was not refused")
+        print("PASS mismatched recovery plan blocked", flush=True)
         preview = subprocess.run([controller], capture_output=True, text=True, check=True, timeout=20)
         print(preview.stderr, flush=True)
         if "would start worker3" not in preview.stderr or not query(alert):
@@ -123,9 +147,9 @@ def capacity_drill(controller):
         wait_for("slow worker and matching drift alert",
                  lambda: query(drift) and query(delay).get(target) == 160 and query(rates).get(target, 100) < 9)
         print("During drift", query(rates), flush=True)
-        result = subprocess.run([controller, "--apply"], capture_output=True, text=True, timeout=100)
-        print(result.stderr, flush=True)
-        if result.returncode or "action=reset-delay worker=worker2" not in result.stderr:
+        report = investigation("drift", controller)
+        print(report["controller"], flush=True)
+        if "action=reset-delay worker=worker2" not in report["controller"]:
             raise RuntimeError("Expected an in-place repair on worker2")
         wait_for("normal delay, throughput restored and drift alert clear",
                  lambda: query(delay).get(target) == 40 and query(rates).get(target, 0) > 15 and not query(drift))
@@ -142,6 +166,8 @@ def capacity_drill(controller):
     try:
         wait_for("fleet queue pressure", lambda: healthy() and sum(v > 0 for v in query(rejection).values()) >= 2)
         print("Rejections over 10 seconds", query(rejection), flush=True)
+        if investigation("saturation")["plan"]:
+            raise RuntimeError("Saturation must not authorize a restart")
         result = subprocess.run([controller, "--apply"], capture_output=True, text=True, timeout=25)
         print(result.stderr, flush=True)
         if result.returncode or "fleet saturation" not in result.stderr or "action=" in result.stderr:
@@ -156,6 +182,7 @@ def capacity_drill(controller):
 
 
 if __name__ == "__main__":
+    subprocess.run(["bash", "build-model.sh"], check=True)
     subprocess.run(["go", "test", "-v", "controller.go", "controller_test.go"], check=True)
     with tempfile.TemporaryDirectory() as directory:
         binary = str(Path(directory) / "controller")

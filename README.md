@@ -2,6 +2,36 @@
 
 A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. Kind serves a small pretrained language model on CPU. The Compose and browser experiments use synthetic workloads. No GPU, cloud account or model API is required.
 
+## Investigate a Compose incident
+
+The investigator uses SmolLM2 on CPU to choose two follow-up Prometheus queries. It can inspect recent queue depth, configuration changes, missed scrapes and counter resets. The second choice receives the first result. This is a bounded investigation with a rule-based diagnosis. The model cannot generate commands, authorize repairs or supply arbitrary queries.
+
+From the repository root on Linux or macOS, start the lab with Docker Compose, Python 3.9+ and curl. The initial model build downloads the same weights as the Kind experiment. Allow 15 seconds for Prometheus to collect samples.
+
+```sh
+docker compose up -d --build
+bash build-model.sh
+python3 investigate.py
+```
+
+To try a repair, inject a delay and wait for WorkerDelayDrift to fire. Review the first report. The last command requires Go 1.22+ and explicitly arms a fresh investigation.
+
+```sh
+docker compose exec -T worker2 python -c 'import os,signal; os.kill(1,signal.SIGUSR1)'
+# Wait about 12 seconds before inspecting the incident.
+python3 investigate.py
+python3 investigate.py --apply
+```
+
+**What happens during a run**
+
+1. Python gathers seven mandatory metrics at one Prometheus timestamp. Missing peer metrics, old scrapes, paused containers and conflicting alerts block a plan.
+2. For actionable incidents and saturation, the model runs in a read-only container without network access. It ranks only the remaining tool labels. Python executes the selected queries on the host. If a selected history check finds three or more resets or delay changes, the investigator escalates for review. History checks are supplementary and depend on which tools were selected.
+3. The report records the evidence, follow-up queries, recommendation and outcome in **inferguard-reports/** as Markdown and JSON. Each invocation creates a new report. CI displays the Markdown reports in the **Recovery drill** run summary.
+4. With `--apply`, Go must independently agree on both the proposed action and the worker. It checks Docker state and refreshes metrics before acting. A disagreement stops execution. A single invocation permits one known delay reset or one start of an exited worker. Avoid using this mode during maintenance.
+
+To reset a delay manually, repeat the injection with SIGUSR2. Run `docker compose down` to stop the lab. The investigator operates on Compose telemetry. The Kubernetes model failover below uses a separate probe path.
+
 ## CPU inference and automatic failover
 
 Run **bash kind-drill.sh** for the complete lab. It requires Docker, Kind, kubectl, curl, Python 3.9+ and Go 1.22+. Initial setup downloads container images, [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/tree/b8a5c0f183b78c55955a5364f610c36668b5e681) and its tokenizer. The script checks the 136 MB quantized model against its published SHA-256. No model API key is required.
@@ -94,7 +124,7 @@ go run controller.go
 python3 smoke.py
 ```
 
-The drill deliberately pauses worker 3, checks that the controller refuses to start it, then unpauses it. Next it stops worker 3, verifies a read-only recommendation and launches the armed controller. The controller identifies the target from Prometheus and starts it. A Python fallback restores the stopped worker only on failure and fails the drill. The reported duration starts at controller launch after the alert is already firing. It excludes detection time.
+The drill builds the local model image, records incident reports and tests a mismatched plan. It deliberately pauses worker 3, checks that the controller refuses to start it, then unpauses it. Next it stops worker 3, verifies a read-only recommendation and launches the armed controller. The controller identifies the target from Prometheus and starts it. A Python fallback restores the stopped worker only on failure and fails the drill. The reported duration starts at controller launch after the alert is already firing. It excludes detection time.
 
 | Evidence | Decision |
 | --- | --- |
