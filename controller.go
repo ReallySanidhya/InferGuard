@@ -1,7 +1,8 @@
-// InferGuard watches a single local Compose lab. Run from the project root.
+// InferGuard supports the Compose lab and isolated Kind model failover. Run from the project root.
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -245,12 +247,77 @@ func control(ctx context.Context, apply bool) error {
 	}
 }
 
+type modelEvidence struct {
+	Live     string
+	Failures int
+	Fallback string
+	Tokens   int
+}
+
+func eligible(e modelEvidence) bool {
+	return e.Live == "candidate" && e.Failures == 2 && e.Fallback == "stable" && e.Tokens == 8
+}
+
+// Use only the disposable cluster. Python renders a fixed workflow, never a
+// user-provided command or manifest from the model response.
+func argoRecovery(ctx context.Context, apply bool) error {
+	if os.Getenv("IG_EPHEMERAL_CLUSTER") != "yes" || os.Getenv("KUBECONFIG") == "" {
+		return errors.New("use the isolated Kind drill")
+	}
+	kube := func(args ...string) *exec.Cmd {
+		return exec.CommandContext(ctx, "kubectl", append([]string{"--context", "kind-inferguard-ci", "-n", "argo"}, args...)...)
+	}
+	probe := func() (modelEvidence, error) {
+		var e modelEvidence
+		cmd := kube("exec", "deployment/ig-stable", "--", "python", "model_lab.py", "probe")
+		cmd.Stderr = os.Stderr
+		data, err := cmd.Output()
+		if err != nil {
+			return e, err
+		}
+		err = json.Unmarshal(data, &e)
+		log.Printf("model probe: %+v", e)
+		return e, err
+	}
+	e, err := probe()
+	if err != nil {
+		return err
+	}
+	if !eligible(e) {
+		log.Print("withholding routing changes")
+		return nil
+	}
+	if !apply {
+		log.Print("dry run: would submit ig-model-recovery")
+		return nil
+	}
+	render := exec.CommandContext(ctx, "python3", "kube_lab.py", "--render-recovery")
+	render.Stderr = os.Stderr
+	manifest, err := render.Output()
+	if err != nil {
+		return err
+	}
+	next, err := probe()
+	if err != nil || next != e {
+		return errors.New("model evidence changed, no workflow submitted")
+	}
+	cmd := kube("create", "-f", "-")
+	cmd.Stdin = bytes.NewReader(manifest)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
 func main() {
+	argo := flag.Bool("argo-lab", false, "probe model availability in the isolated Kind lab")
 	apply := flag.Bool("apply", false, "arm one recovery action for up to 90 seconds in the local lab")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := control(ctx, *apply); err != nil {
+	run := control
+	if *argo {
+		run = argoRecovery
+	}
+	if err := run(ctx, *apply); err != nil {
 		log.Fatal(err)
 	}
 }

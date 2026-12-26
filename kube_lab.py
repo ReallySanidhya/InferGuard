@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 from graphlib import TopologicalSorter
 
@@ -23,6 +24,8 @@ def route(self):
     else:
         original(self)
 service.Handler.do_GET = route
+import model_lab
+model_lab.attach(service.Handler)
 with service.ThreadingHTTPServer(("0.0.0.0", 8080), service.Handler) as server:
     server.worker = service.Lane()
     server.serve_forever()
@@ -74,7 +77,7 @@ def resources():
         if rev == "live":
             continue
         pod = {"automountServiceAccountToken": False, "containers": [{
-            "name": "worker", "image": IMAGE, "imagePullPolicy": "Never",
+            "name": "worker", "image": "inferguard-model:ci", "imagePullPolicy": "Never",
             "command": ["python", "-c", ENTRY], "env": [{"name": "REVISION", "value": rev}],
             "readinessProbe": {"httpGet": {"path": "/health", "port": 8080}, "periodSeconds": 2}}]}
         yield {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": meta,
@@ -123,7 +126,82 @@ def experiment(rev):
                   code + f"\nverify({destination!r})"), flush=True)
 
 
+def recovery_manifest():
+    plan = {"check": [], "restore": ["check"], "validate": ["restore"]}
+    code = Path(__file__).with_name("kube_step.py").read_text().split('if __name__ ==')[0]
+    code += """
+from model_lab import probe, sample
+if sys.argv[1] == "check":
+    if probe() != dict(live="candidate", failures=2, fallback="stable", tokens=8):
+        raise RuntimeError("Model outage no longer confirmed")
+elif sys.argv[1] == "restore":
+    switch("candidate", "stable")
+elif sys.argv[1] == "validate":
+    verify("stable")
+    for i in range(3):
+        if sample("live", i)["revision"] != "stable":
+            raise RuntimeError("Wrong model revision")
+"""
+    templates = [{"name": "recover", "dag": {"tasks": tasks(plan)}}]
+    for action in plan:
+        templates.append({"name": action, "container": {
+            "image": "inferguard-model:ci", "imagePullPolicy": "Never", "command": ["python", "-c"],
+            "args": [code, action]}})
+    return {"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow",
+            "metadata": {"name": "ig-model-recovery"},
+            "spec": {"entrypoint": "recover", "serviceAccountName": "ig-recovery", "templates": templates}}
+
+
+def inference_drill():
+    def client(*args):
+        return json.loads(kubectl("exec", "deployment/ig-stable", "--", "python", "model_lab.py", *args))
+
+    results = client("benchmark")
+    summary = results["summary"]
+    print("SmolLM2 CPU measurements", json.dumps(summary), flush=True)
+    if summary["requests"] != 100 or summary["tokens"] != 800:
+        raise RuntimeError("Incomplete benchmark")
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+            report.write("### SmolLM2-135M CPU benchmark\n\n100 sequential requests, eight tokens each.\n\n")
+            report.write("| Metric | Value |\n|---|---:|\n")
+            for key, value in summary.items():
+                report.write(f"| {key} | {value} |\n")
+    command = ["go", "run", "controller.go", "--argo-lab"]
+    def drive(apply):
+        subprocess.run(command + (["--apply"] if apply else []), check=True, timeout=120)
+
+    def check_absent():
+        if kubectl("get", "workflow", "ig-model-recovery", "--ignore-not-found", "-o", "name").strip():
+            raise RuntimeError("Unnecessary workflow submission")
+
+    drive(True)
+    check_absent()
+    kubectl("exec", "deployment/ig-candidate", "--", "python", "-c",
+            "import os,signal; os.kill(1, signal.SIGUSR1)")
+    drive(False)
+    check_absent()
+    start = time.monotonic()
+    drive(True)
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        status = json.loads(kubectl("get", "workflow", "ig-model-recovery", "-o", "json")).get("status", {})
+        if status.get("phase") in ("Failed", "Error"):
+            raise RuntimeError(status.get("message", "Recovery failed"))
+        if status.get("phase") == "Succeeded":
+            break
+        time.sleep(3)
+    else:
+        raise TimeoutError("Model recovery")
+    if client("probe") != dict(live="stable", failures=0, fallback="stable", tokens=8):
+        raise RuntimeError("Model recovery could not be confirmed")
+    print(f"PASS Go to Argo model failover verified in {time.monotonic()-start:.2f}s", flush=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--render-recovery"]:
+        print(json.dumps(recovery_manifest()))
+        sys.exit(0)
     if os.environ.get("IG_EPHEMERAL_CLUSTER") != "yes":
         raise SystemExit("Use bash kind-drill.sh to create the isolated lab")
     for obj in resources():
@@ -132,3 +210,4 @@ if __name__ == "__main__":
         kubectl("rollout", "status", "deployment/ig-" + revision, "--timeout=120s")
     experiment("broken")
     experiment("candidate")
+    inference_drill()

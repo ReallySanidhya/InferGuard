@@ -1,6 +1,19 @@
 # InferGuard
 
-A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. The workload is synthetic. No GPU, cloud account or model API is required.
+A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. Kind serves a small pretrained language model on CPU. The Compose and browser experiments use synthetic workloads. No GPU, cloud account or model API is required.
+
+## CPU inference and automatic failover
+
+Run **bash kind-drill.sh** for the complete lab. It requires Docker, Kind, kubectl, curl, Python 3.9+ and Go 1.22+. Initial setup downloads container images, [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/tree/b8a5c0f183b78c55955a5364f610c36668b5e681) and its tokenizer. The script checks the 136 MB quantized model against its published SHA-256. No model API key is required.
+
+After testing routing and rollback, the drill exercises an actual model endpoint on the promoted candidate.
+
+1. **Measure inference.** A client in the cluster makes 100 sequential HTTP requests across four fixed short prompts. Each returns eight greedily decoded token IDs as newline-delimited JSON. Each worker warms up once before serving. The decoder reuses the key/value cache and uses one CPU thread for inference.
+2. **Inject an outage.** The candidate returns a specific HTTP 503 error on generation while its health endpoint stays green. This is a controlled availability fault. It does not unload the weights.
+3. **Choose a response.** The Go controller uses direct in-cluster probes in Kind mode. It requires two matching failures, an expected candidate route and an eight-token response from the stable model. An armed run rechecks this evidence and submits a fixed Argo workflow with kubectl. The drill confirms no workflow is submitted while healthy or in dry-run mode.
+4. **Verify failover.** Argo rechecks the incident, conditionally switches the Service to stable, then validates job results and three token streams. An independent client confirms the final route and two more successful generations. A failed fallback check escalates through CI rather than returning traffic to a known failing candidate.
+
+The **Kubernetes recovery** Actions summary reports client-observed time to first token and full response time at P50, P95 and P99 using nearest ranks. Throughput is total generated tokens divided by summed request durations, including prompt processing. The recovery timer starts at the armed Go invocation after injection and dry run. It includes Go startup, workflow scheduling, polling and verification. These measurements describe a small, single-node CPU workload. They do not establish GPU performance, output quality or capacity under concurrent traffic.
 
 ## Kubernetes routing and rollback with Argo Workflows
 
@@ -28,7 +41,7 @@ The Python planner in [kube_lab.py](kube_lab.py) validates dependencies and topo
 1. **Rollback drill.** The broken revision returns HTTP 200 but produces an incorrect result for job 17. The workflow must fail at verification and its exit handler must restore stable routing. The harness checks the failure log, Service selector and fresh jobs.
 2. **Promotion drill.** The healthy candidate must pass verification and remain selected. The harness sends three more jobs through the live Service to confirm it.
 
-This is a synthetic, full traffic switch in a disposable cluster. It is separate from the Go controller and its Prometheus alerts. No production traffic or model weights are involved.
+These initial routing checks use synthetic jobs in a disposable cluster. The model failover experiment follows them on the same Service. Compose still uses Prometheus independently.
 
 ## Live monitoring with Docker Compose
 
