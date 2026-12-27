@@ -1,6 +1,14 @@
 # InferGuard
 
+[**Open the interactive demo**](https://reallysanidhya.github.io/InferGuard/) · [Choose a fault](https://reallysanidhya.github.io/InferGuard/#drill) · [Explore benchmarks](https://reallysanidhya.github.io/InferGuard/#benchmarks)
+
 A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. Kind serves a small pretrained language model on CPU. The Compose and browser experiments use synthetic workloads. No GPU, cloud account or model API is required.
+
+## Try a 12-second incident
+
+Open [the scenario picker](https://reallysanidhya.github.io/InferGuard/#drill) and select **Configuration drift**. Watch Worker 02 slow down, follow the diagnosis and open **View report** to compare throughput before, during and after recovery. Try **Traffic burst** to see why the system sometimes withholds a restart.
+
+The public demo runs in your browser with scripted decisions. Incident history resets on reload. The benchmark tab displays recorded local experiments. Live Prometheus monitoring requires the local Compose lab. The Pages workflow builds and tests the console, then publishes only the bundled HTML.
 
 ## Reproduce the benchmark
 

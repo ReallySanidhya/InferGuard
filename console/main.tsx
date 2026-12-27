@@ -49,7 +49,11 @@ import { Benchmarks } from "./benchmarks";
 import { ChartColumn } from "lucide-react";
 
 const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toFixed(1));
-const local = location.protocol === "file:";
+const hasBridge = ["http://127.0.0.1:8765", "http://localhost:8765"].includes(
+  location.origin,
+);
+const hosted = !hasBridge && location.protocol !== "file:";
+const source = "https://github.com/ReallySanidhya/InferGuard";
 const time = (t: number) => new Date(t * 1000).toLocaleTimeString("en-GB");
 const now = () => Math.floor(Date.now() / 1000);
 const empty = () =>
@@ -442,12 +446,14 @@ const steps = [
   "Verify recovery",
 ];
 function App() {
-  const [mode, modeSet] = useState<Mode>(local ? "Demo" : "Live");
-  const [bench, setBench] = useState(false);
-  const [history, showHistory] = useState(false),
+  const [mode, modeSet] = useState<Mode>(hasBridge ? "Live" : "Demo");
+  const [bench, setBench] = useState(hosted && location.hash === "#benchmarks");
+  const [history, showHistory] = useState(
+      hosted && location.hash === "#incidents",
+    ),
     [search, filter] = useState("");
   const [samples, setSamples] = useState<(Sample | null)[]>(
-    local ? empty : () => [],
+    hasBridge ? () => [] : empty,
   );
   const [records, save] = useState<Record<Mode, EventReport[]>>({
     Demo: [],
@@ -456,7 +462,9 @@ function App() {
   });
   const [active, run] = useState<Scenario | null>(null),
     [paused, pause] = useState(false);
-  const [modal, open] = useState<"fault" | "help" | EventReport | null>(null);
+  const [modal, open] = useState<"fault" | "help" | EventReport | null>(
+    hosted && location.hash === "#drill" ? "fault" : null,
+  );
   const [error, err] = useState(""),
     [warning, warn] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -470,6 +478,35 @@ function App() {
       .includes(search.toLowerCase()),
   );
   const phase = active ? Math.floor(active.tick / 3) : -1;
+  useEffect(() => {
+    if (!hosted) return;
+    function followLink() {
+      setBench(location.hash === "#benchmarks");
+      showHistory(location.hash === "#incidents");
+      if (location.hash !== "#incidents" && mode === "Imported")
+        switchMode("Demo");
+      open(location.hash === "#drill" && !active ? "fault" : null);
+    }
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, [mode, active]);
+  useEffect(() => {
+    if (!hosted) return;
+    const hash = bench
+      ? "#benchmarks"
+      : history
+        ? "#incidents"
+        : modal === "fault"
+          ? "#drill"
+          : "";
+    // Keep shared links in sync without creating an entry for every dialog.
+    if (location.hash !== hash)
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + location.search + hash,
+      );
+  }, [bench, history, modal]);
   function switchMode(m: Mode) {
     if (m !== mode) {
       modeSet(m);
@@ -483,7 +520,7 @@ function App() {
     showHistory(m === "Imported");
   }
   useEffect(() => {
-    if (!live || local) return;
+    if (!live || !hasBridge) return;
     let done = false,
       timer: number;
     async function refresh() {
@@ -621,28 +658,42 @@ function App() {
               <ChartColumn size={16} /> Benchmarks
             </button>
           </nav>
-          {!bench && (
-            <div className="modes">
-              {(["Demo", "Live", "Imported"] as Mode[]).map(
-                (m) =>
-                  (m !== "Imported" || records.Imported.length > 0) && (
-                    <button
-                      key={m}
-                      aria-pressed={m === mode}
-                      onClick={() =>
-                        m === "Live" && local ? open("help") : switchMode(m)
-                      }
-                    >
-                      {m === "Demo" ? (
-                        <FlaskConical size={14} />
-                      ) : m === "Live" ? (
-                        <Radio size={14} />
-                      ) : null}
-                      {m}
-                    </button>
-                  ),
-              )}
-            </div>
+          {hosted && (bench || !records.Imported.length) ? (
+            <a
+              className="btn repo-link"
+              href={source}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub <ArrowUpRight size={15} />
+            </a>
+          ) : (
+            !bench && (
+              <div className="modes">
+                {(["Demo", "Live", "Imported"] as Mode[]).map(
+                  (m) =>
+                    (m !== "Live" || !hosted) &&
+                    (m !== "Imported" || records.Imported.length > 0) && (
+                      <button
+                        key={m}
+                        aria-pressed={m === mode}
+                        onClick={() =>
+                          m === "Live" && !hasBridge
+                            ? open("help")
+                            : switchMode(m)
+                        }
+                      >
+                        {m === "Demo" ? (
+                          <FlaskConical size={14} />
+                        ) : m === "Live" ? (
+                          <Radio size={14} />
+                        ) : null}
+                        {m}
+                      </button>
+                    ),
+                )}
+              </div>
+            )
           )}
         </div>
       </header>

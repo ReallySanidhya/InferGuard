@@ -1,0 +1,52 @@
+name: Publish interactive demo
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'console/**'
+      - 'benchmarks/results.json'
+      - 'InferGuard.html'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build and test the standalone console
+        working-directory: console
+        run: |
+          npm ci
+          npm run build
+          npm test -- --fully-parallel --workers=3
+      - name: Stage only the public HTML
+        run: |
+          mkdir site
+          cp console/dist/index.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

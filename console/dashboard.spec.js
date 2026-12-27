@@ -128,3 +128,43 @@ test("benchmark comparisons, mobile layout and raw exports", async ({
   await page.getByRole("button", { name: "Overview" }).click();
   await expect(page.getByText("Service topology")).toBeVisible();
 });
+
+test("public site runs without a backend and supports share links", async ({
+  page,
+}) => {
+  const site = "https://reallysanidhya.github.io/InferGuard/";
+  const other = [];
+  await page.route("**/*", async (route) => {
+    const url = route.request().url().split("#")[0];
+    if (url === site)
+      return route.fulfill({
+        path: "../InferGuard.html",
+        contentType: "text/html",
+      });
+    other.push(url);
+    await route.abort();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(site + "#benchmarks");
+  await expect(
+    page.getByRole("heading", { name: "Restart benchmarks" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/ReallySanidhya/InferGuard",
+  );
+  await page.getByRole("button", { name: "Overview" }).click();
+  await expect(page).toHaveURL(site);
+  await expect(page.getByText("Ready for a drill")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Live" })).toHaveCount(0);
+  await page.goto(site + "#drill");
+  await page.getByRole("button", { name: /Worker outage/ }).click();
+  await expect(page).toHaveURL(site);
+  await expect(
+    page.getByText("Recovery verified", { exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: /Incidents/ }).click();
+  await expect(page).toHaveURL(site + "#incidents");
+  await expect(page.locator(".row")).toHaveCount(1);
+  expect(other).toEqual([]);
+});
