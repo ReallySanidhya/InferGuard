@@ -36,6 +36,16 @@ test("mobile report import", async ({ page }) => {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: /Worker 02/ }).click();
+  const worker = page.getByRole("combobox", { name: "Inspect worker" });
+  await expect(worker).toHaveValue("1");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator(".machine")).toHaveCount(5);
+  await expect(worker).toHaveValue("1");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: /Worker 02/ })).toHaveAttribute(
+    "aria-pressed", "true",
+  );
   await page.getByRole("button", { name: "Incidents" }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "report.json",
@@ -51,7 +61,7 @@ test("mobile report import", async ({ page }) => {
       }),
     ),
   });
-  await expect(page.getByText("Imported reports")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Imported reports" })).toBeVisible();
   await page.getByRole("button", { name: /Configuration drift/ }).click();
   await expect(page.getByText("Local report")).toBeVisible();
 });

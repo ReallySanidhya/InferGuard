@@ -200,6 +200,15 @@ function Card({ data: d }: NodeProps<Box>) {
 const nodeTypes = { box: Card };
 function Fleet({ sample, paused }: { sample: Sample; paused: boolean }) {
   const [selected, set] = useState(0);
+  const container = useRef<HTMLDivElement>(null);
+  const [width, resize] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      resize(Math.round(entry.contentRect.width)),
+    );
+    observer.observe(container.current!);
+    return () => observer.disconnect();
+  }, []);
   const w = sample.workers[selected];
   const nodes: Box[] = [];
   const box = (
@@ -254,33 +263,54 @@ function Fleet({ sample, paused }: { sample: Sample; paused: boolean }) {
         <h3>Service topology</h3>
         <small>3 workers</small>
       </div>
-      <div className="flow">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          zoomOnScroll={false}
-          zoomOnDoubleClick={false}
-          zoomOnPinch={false}
-          panOnDrag={false}
-          preventScrolling={false}
-          fitView
-          minZoom={0.25}
-          maxZoom={1.3}
-          fitViewOptions={{ padding: 0.08 }}
-          onNodeClick={(_, node) => {
-            if (node.data.icon === "worker") set(Number(node.id));
-          }}
-        >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={16}
-            color="#bfcada"
-          />
-        </ReactFlow>
+      <div ref={container} className={width < 620 ? "compact" : "flow"}>
+        {width < 620 ? (
+          <>
+            <small>Traffic generator → Workers → Prometheus</small>
+            {nodes
+              .filter((n) => n.data.icon === "worker")
+              .map((n) => (
+                <button
+                  key={n.id}
+                  className={n.data.status}
+                  aria-pressed={selected === Number(n.id)}
+                  onClick={() => set(Number(n.id))}
+                >
+                  <Server size={16} />
+                  {n.data.name}
+                  <span>{n.data.sub}</span>
+                </button>
+              ))}
+          </>
+        ) : (
+          <ReactFlow
+            key={width}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            zoomOnScroll={false}
+            zoomOnDoubleClick={false}
+            zoomOnPinch={false}
+            panOnDrag={false}
+            preventScrolling={false}
+            fitView
+            minZoom={0.25}
+            maxZoom={1.3}
+            fitViewOptions={{ padding: 0.08 }}
+            onNodeClick={(_, node) => {
+              if (node.data.icon === "worker") set(Number(node.id));
+            }}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={16}
+              color="#bfcada"
+            />
+          </ReactFlow>
+        )}
       </div>
       <div className="detail">
         <select
@@ -431,7 +461,7 @@ function App() {
   const live = mode === "Live";
   const incidents = records[mode];
   const displayed = incidents.filter((r) =>
-    [label(r.status), r.reason, r.outcome, r.plan, r.utc]
+    [r.status, label(r.status), r.reason, r.outcome, r.plan, r.utc]
       .join(" ")
       .toLowerCase()
       .includes(search.toLowerCase()),
@@ -719,7 +749,11 @@ function App() {
             {displayed.map((r, i) => (
               <button className="row" key={i} onClick={() => open(r)}>
                 <Clock3 size={17} />
-                <b>{label(r.status)}</b>
+                <b>
+                  {r.status === "saturation" && !r.simulated
+                    ? "Queue saturation"
+                    : label(r.status)}
+                </b>
                 <span>{new Date(r.utc).toLocaleString()}</span>
                 <span>{r.outcome}</span>
                 <ChevronRight size={16} />
@@ -792,7 +826,11 @@ function App() {
                           ? "LATEST SAVED REPORT"
                           : "LAST SIMULATED INCIDENT"}
                       </small>
-                      <h2>{label(latest.status)}</h2>
+                      <h2>
+                        {latest.status === "saturation" && !latest.simulated
+                          ? "Queue saturation"
+                          : label(latest.status)}
+                      </h2>
                       <p>{latest.reason}</p>
                       <strong>{latest.outcome}</strong>
                       <button className="view" onClick={() => open(latest)}>
@@ -841,7 +879,9 @@ function App() {
               ? "Inject a simulated fault"
               : modal === "help"
                 ? "Connect to your fleet"
-                : label(modal.status)
+                : modal.status === "saturation" && !modal.simulated
+                  ? "Queue saturation"
+                  : label(modal.status)
           }
           close={() => open(null)}
         >

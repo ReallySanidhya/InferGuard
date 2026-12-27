@@ -704,3 +704,26 @@ pre {
     transition: none !important;
   }
 }
+.compact {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  background: #fbfcff;
+}
+.compact button {
+  justify-content: flex-start;
+  min-height: 42px;
+}
+.compact button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #f2fcf9;
+}
+.compact button.warn,
+.compact button.down {
+  color: #9b4908;
+  background: #fff4ea;
+}
+.compact span {
+  margin-left: auto;
+  font-weight: 400;
+}
