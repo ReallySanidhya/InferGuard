@@ -25,7 +25,7 @@ class Trial:
         self.queues = [asyncio.Queue() for _ in range(3)]
         self.children = []
         self.start = None
-        self.fault_time = self.recovery = None
+        self.fault_time = self.detection = self.recovery = None
         self.restarts = 0
 
     def ms(self):
@@ -61,6 +61,8 @@ class Trial:
                 if line:
                     break
                 code = await asyncio.wait_for(child.wait(), 2)
+                if self.fault_time is not None:
+                    self.detection = round(self.ms() - self.fault_time, 2)
                 self.record(f"Worker {index+1} exited with code {code}")
                 if self.restarts >= 1:
                     raise RuntimeError("Restart budget exhausted. Operator review required.")
@@ -102,7 +104,7 @@ class Trial:
             rows = [self.results[i] for i in range(COUNT)]
             times = sorted(row["latency_ms"] for row in rows)
             return dict(delay_s=self.delay, events=self.events, requests=rows,
-                        recovery_ms=self.recovery, restarts=self.restarts,
+                        detection_ms=self.detection, recovery_ms=self.recovery, restarts=self.restarts,
                         p95_ms=times[math.ceil(.95*COUNT)-1])
         finally:
             for task in tasks:

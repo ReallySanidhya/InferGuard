@@ -1,0 +1,1195 @@
+{
+  "utc": "2026-12-27T19:32:15.798456+00:00",
+  "seed": 42,
+  "rounds": 10,
+  "platform": "Darwin",
+  "arch": "arm64",
+  "python": "3.9.6",
+  "requests_per_trial": 270,
+  "requests_per_second": 45,
+  "trials": [
+    {
+      "round": 1,
+      "policy": "immediate",
+      "fault_request": 76,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.04,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1689.76,
+          "text": "Inject crash on worker 2, request 76"
+        },
+        {
+          "ms": 1690.95,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 1729.45,
+          "text": "Replacement ready. Retrying request 76"
+        },
+        {
+          "ms": 1934.98,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.19,
+      "recovery_ms": 245.21,
+      "restarts": 1,
+      "p95_ms": 47.41
+    },
+    {
+      "round": 1,
+      "policy": "delayed",
+      "fault_request": 76,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1690.14,
+          "text": "Inject crash on worker 2, request 76"
+        },
+        {
+          "ms": 1692.58,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 2735.6,
+          "text": "Replacement ready. Retrying request 76"
+        },
+        {
+          "ms": 4868.57,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.44,
+      "recovery_ms": 3178.39,
+      "restarts": 1,
+      "p95_ms": 795.03
+    },
+    {
+      "round": 1,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.04
+    },
+    {
+      "round": 2,
+      "policy": "delayed",
+      "fault_request": 83,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1844.54,
+          "text": "Inject crash on worker 3, request 83"
+        },
+        {
+          "ms": 1846.34,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 2911.61,
+          "text": "Replacement ready. Retrying request 83"
+        },
+        {
+          "ms": 5158.56,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.79,
+      "recovery_ms": 3314.0,
+      "restarts": 1,
+      "p95_ms": 820.2
+    },
+    {
+      "round": 2,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.01,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.19
+    },
+    {
+      "round": 2,
+      "policy": "immediate",
+      "fault_request": 83,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.03,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1845.71,
+          "text": "Inject crash on worker 3, request 83"
+        },
+        {
+          "ms": 1847.29,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 1889.91,
+          "text": "Replacement ready. Retrying request 83"
+        },
+        {
+          "ms": 2087.67,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.58,
+      "recovery_ms": 241.96,
+      "restarts": 1,
+      "p95_ms": 47.24
+    },
+    {
+      "round": 3,
+      "policy": "immediate",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1112.46,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1114.51,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 1159.15,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 1423.63,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.04,
+      "recovery_ms": 311.16,
+      "restarts": 1,
+      "p95_ms": 47.47
+    },
+    {
+      "round": 3,
+      "policy": "delayed",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1111.6,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1113.06,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 2179.41,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 4490.25,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.46,
+      "recovery_ms": 3378.64,
+      "restarts": 1,
+      "p95_ms": 819.93
+    },
+    {
+      "round": 3,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 49.69
+    },
+    {
+      "round": 4,
+      "policy": "immediate",
+      "fault_request": 79,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1756.79,
+          "text": "Inject crash on worker 2, request 79"
+        },
+        {
+          "ms": 1758.17,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 1789.47,
+          "text": "Replacement ready. Retrying request 79"
+        },
+        {
+          "ms": 2001.99,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.39,
+      "recovery_ms": 245.21,
+      "restarts": 1,
+      "p95_ms": 68.13
+    },
+    {
+      "round": 4,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.76
+    },
+    {
+      "round": 4,
+      "policy": "delayed",
+      "fault_request": 79,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1755.69,
+          "text": "Inject crash on worker 2, request 79"
+        },
+        {
+          "ms": 1756.88,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 2788.4,
+          "text": "Replacement ready. Retrying request 79"
+        },
+        {
+          "ms": 4999.34,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.19,
+      "recovery_ms": 3243.64,
+      "restarts": 1,
+      "p95_ms": 798.77
+    },
+    {
+      "round": 5,
+      "policy": "delayed",
+      "fault_request": 73,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1623.41,
+          "text": "Inject crash on worker 2, request 73"
+        },
+        {
+          "ms": 1625.8,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 2667.2,
+          "text": "Replacement ready. Retrying request 73"
+        },
+        {
+          "ms": 4868.4,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.4,
+      "recovery_ms": 3244.98,
+      "restarts": 1,
+      "p95_ms": 800.1
+    },
+    {
+      "round": 5,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.03,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.23
+    },
+    {
+      "round": 5,
+      "policy": "immediate",
+      "fault_request": 73,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1622.6,
+          "text": "Inject crash on worker 2, request 73"
+        },
+        {
+          "ms": 1624.48,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 1662.37,
+          "text": "Replacement ready. Retrying request 73"
+        },
+        {
+          "ms": 1868.37,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.88,
+      "recovery_ms": 245.77,
+      "restarts": 1,
+      "p95_ms": 47.08
+    },
+    {
+      "round": 6,
+      "policy": "immediate",
+      "fault_request": 37,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.01,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 823.51,
+          "text": "Inject crash on worker 2, request 37"
+        },
+        {
+          "ms": 825.95,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 867.59,
+          "text": "Replacement ready. Retrying request 37"
+        },
+        {
+          "ms": 1135.61,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.44,
+      "recovery_ms": 312.1,
+      "restarts": 1,
+      "p95_ms": 46.94
+    },
+    {
+      "round": 6,
+      "policy": "delayed",
+      "fault_request": 37,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 822.37,
+          "text": "Inject crash on worker 2, request 37"
+        },
+        {
+          "ms": 824.51,
+          "text": "Worker 2 exited with code 42"
+        },
+        {
+          "ms": 1863.8,
+          "text": "Replacement ready. Retrying request 37"
+        },
+        {
+          "ms": 4135.11,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.14,
+      "recovery_ms": 3312.74,
+      "restarts": 1,
+      "p95_ms": 799.16
+    },
+    {
+      "round": 6,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 46.93
+    },
+    {
+      "round": 7,
+      "policy": "immediate",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1112.35,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1113.97,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 1152.76,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 1356.64,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.62,
+      "recovery_ms": 244.29,
+      "restarts": 1,
+      "p95_ms": 48.66
+    },
+    {
+      "round": 7,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.03,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 46.97
+    },
+    {
+      "round": 7,
+      "policy": "delayed",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.04,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1112.53,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1116.51,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 2157.29,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 4427.49,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 3.98,
+      "recovery_ms": 3314.95,
+      "restarts": 1,
+      "p95_ms": 803.89
+    },
+    {
+      "round": 8,
+      "policy": "delayed",
+      "fault_request": 71,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1579.09,
+          "text": "Inject crash on worker 3, request 71"
+        },
+        {
+          "ms": 1581.6,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 2619.32,
+          "text": "Replacement ready. Retrying request 71"
+        },
+        {
+          "ms": 4887.19,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.51,
+      "recovery_ms": 3308.09,
+      "restarts": 1,
+      "p95_ms": 794.81
+    },
+    {
+      "round": 8,
+      "policy": "immediate",
+      "fault_request": 71,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1578.72,
+          "text": "Inject crash on worker 3, request 71"
+        },
+        {
+          "ms": 1580.83,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 1624.76,
+          "text": "Replacement ready. Retrying request 71"
+        },
+        {
+          "ms": 1890.66,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.11,
+      "recovery_ms": 311.92,
+      "restarts": 1,
+      "p95_ms": 47.11
+    },
+    {
+      "round": 8,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.12,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.02
+    },
+    {
+      "round": 9,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.02
+    },
+    {
+      "round": 9,
+      "policy": "delayed",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1112.41,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1114.35,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 2204.87,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 4423.83,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.94,
+      "recovery_ms": 3311.41,
+      "restarts": 1,
+      "p95_ms": 845.29
+    },
+    {
+      "round": 9,
+      "policy": "immediate",
+      "fault_request": 50,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1111.44,
+          "text": "Inject crash on worker 3, request 50"
+        },
+        {
+          "ms": 1113.4,
+          "text": "Worker 3 exited with code 42"
+        },
+        {
+          "ms": 1151.81,
+          "text": "Replacement ready. Retrying request 50"
+        },
+        {
+          "ms": 1355.56,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.96,
+      "recovery_ms": 244.1,
+      "restarts": 1,
+      "p95_ms": 47.2
+    },
+    {
+      "round": 10,
+      "policy": "immediate",
+      "fault_request": 87,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.02,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        },
+        {
+          "ms": 1934.66,
+          "text": "Inject crash on worker 1, request 87"
+        },
+        {
+          "ms": 1936.35,
+          "text": "Worker 1 exited with code 42"
+        },
+        {
+          "ms": 1971.27,
+          "text": "Replacement ready. Retrying request 87"
+        },
+        {
+          "ms": 2178.5,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 1.69,
+      "recovery_ms": 243.84,
+      "restarts": 1,
+      "p95_ms": 47.06
+    },
+    {
+      "round": 10,
+      "policy": "delayed",
+      "fault_request": 87,
+      "completions": 270,
+      "delay_s": 1,
+      "events": [
+        {
+          "ms": 0.01,
+          "text": "3 workers online \u00b7 restart delay 1 s"
+        },
+        {
+          "ms": 1934.27,
+          "text": "Inject crash on worker 1, request 87"
+        },
+        {
+          "ms": 1936.69,
+          "text": "Worker 1 exited with code 42"
+        },
+        {
+          "ms": 2977.61,
+          "text": "Replacement ready. Retrying request 87"
+        },
+        {
+          "ms": 5112.83,
+          "text": "Verified recovery after three on-time completions"
+        }
+      ],
+      "detection_ms": 2.43,
+      "recovery_ms": 3178.56,
+      "restarts": 1,
+      "p95_ms": 801.2
+    },
+    {
+      "round": 10,
+      "policy": "healthy",
+      "fault_request": null,
+      "completions": 270,
+      "delay_s": 0,
+      "events": [
+        {
+          "ms": 0.03,
+          "text": "3 workers online \u00b7 restart delay 0 s"
+        }
+      ],
+      "detection_ms": null,
+      "recovery_ms": null,
+      "restarts": 0,
+      "p95_ms": 47.2
+    }
+  ],
+  "checks": [
+    {
+      "case": "baseline",
+      "worker": "worker1",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "slow but processing",
+      "worker": "worker1",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "exited",
+      "worker": "worker1",
+      "expected": "outage",
+      "expected_plan": "start:worker1",
+      "actual": "outage",
+      "plan": "start:worker1",
+      "reason": "worker1 is exited and its alert is firing. The exit cause is unknown."
+    },
+    {
+      "case": "paused",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "worker1 failed scrapes but Docker reports paused. Check maintenance status."
+    },
+    {
+      "case": "two down",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    },
+    {
+      "case": "delay",
+      "worker": "worker1",
+      "expected": "drift",
+      "expected_plan": "reset-delay:worker1",
+      "actual": "drift",
+      "plan": "reset-delay:worker1",
+      "reason": "worker1 is configured at 160 ms instead of 40 ms. It completed 6.00 jobs/s against a peer mean of 22.00. Restore the lab delay."
+    },
+    {
+      "case": "weak slowdown",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "The configured delay changed without sufficient evidence for a reset."
+    },
+    {
+      "case": "missing alert",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Firing alerts and measured conditions disagree."
+    },
+    {
+      "case": "overlap",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple incident signals overlap. Inspect the fleet before intervening."
+    },
+    {
+      "case": "single queue",
+      "worker": "worker1",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker1 rejected jobs in the last 10 seconds. Inspect routing to this worker."
+    },
+    {
+      "case": "fleet load",
+      "worker": "worker1",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker1, worker2 rejected jobs in the last 10 seconds. Review capacity and reduce admission."
+    },
+    {
+      "case": "stale",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Scrapes are stale or clocks disagree."
+    },
+    {
+      "case": "missing rate",
+      "worker": "worker1",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    },
+    {
+      "case": "baseline",
+      "worker": "worker2",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "slow but processing",
+      "worker": "worker2",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "exited",
+      "worker": "worker2",
+      "expected": "outage",
+      "expected_plan": "start:worker2",
+      "actual": "outage",
+      "plan": "start:worker2",
+      "reason": "worker2 is exited and its alert is firing. The exit cause is unknown."
+    },
+    {
+      "case": "paused",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "worker2 failed scrapes but Docker reports paused. Check maintenance status."
+    },
+    {
+      "case": "two down",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    },
+    {
+      "case": "delay",
+      "worker": "worker2",
+      "expected": "drift",
+      "expected_plan": "reset-delay:worker2",
+      "actual": "drift",
+      "plan": "reset-delay:worker2",
+      "reason": "worker2 is configured at 160 ms instead of 40 ms. It completed 6.00 jobs/s against a peer mean of 22.00. Restore the lab delay."
+    },
+    {
+      "case": "weak slowdown",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "The configured delay changed without sufficient evidence for a reset."
+    },
+    {
+      "case": "missing alert",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Firing alerts and measured conditions disagree."
+    },
+    {
+      "case": "overlap",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple incident signals overlap. Inspect the fleet before intervening."
+    },
+    {
+      "case": "single queue",
+      "worker": "worker2",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker2 rejected jobs in the last 10 seconds. Inspect routing to this worker."
+    },
+    {
+      "case": "fleet load",
+      "worker": "worker2",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker2, worker3 rejected jobs in the last 10 seconds. Review capacity and reduce admission."
+    },
+    {
+      "case": "stale",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Scrapes are stale or clocks disagree."
+    },
+    {
+      "case": "missing rate",
+      "worker": "worker2",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    },
+    {
+      "case": "baseline",
+      "worker": "worker3",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "slow but processing",
+      "worker": "worker3",
+      "expected": "healthy",
+      "expected_plan": null,
+      "actual": "healthy",
+      "plan": null,
+      "reason": "All workers have positive throughput, expected limits and no recent rejections."
+    },
+    {
+      "case": "exited",
+      "worker": "worker3",
+      "expected": "outage",
+      "expected_plan": "start:worker3",
+      "actual": "outage",
+      "plan": "start:worker3",
+      "reason": "worker3 is exited and its alert is firing. The exit cause is unknown."
+    },
+    {
+      "case": "paused",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "worker3 failed scrapes but Docker reports paused. Check maintenance status."
+    },
+    {
+      "case": "two down",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    },
+    {
+      "case": "delay",
+      "worker": "worker3",
+      "expected": "drift",
+      "expected_plan": "reset-delay:worker3",
+      "actual": "drift",
+      "plan": "reset-delay:worker3",
+      "reason": "worker3 is configured at 160 ms instead of 40 ms. It completed 6.00 jobs/s against a peer mean of 22.00. Restore the lab delay."
+    },
+    {
+      "case": "weak slowdown",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "The configured delay changed without sufficient evidence for a reset."
+    },
+    {
+      "case": "missing alert",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Firing alerts and measured conditions disagree."
+    },
+    {
+      "case": "overlap",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple incident signals overlap. Inspect the fleet before intervening."
+    },
+    {
+      "case": "single queue",
+      "worker": "worker3",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker3 rejected jobs in the last 10 seconds. Inspect routing to this worker."
+    },
+    {
+      "case": "fleet load",
+      "worker": "worker3",
+      "expected": "saturation",
+      "expected_plan": null,
+      "actual": "saturation",
+      "plan": null,
+      "reason": "worker1, worker3 rejected jobs in the last 10 seconds. Review capacity and reduce admission."
+    },
+    {
+      "case": "stale",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Scrapes are stale or clocks disagree."
+    },
+    {
+      "case": "missing rate",
+      "worker": "worker3",
+      "expected": "review",
+      "expected_plan": null,
+      "actual": "review",
+      "plan": null,
+      "reason": "Multiple failures or incomplete performance evidence."
+    }
+  ]
+}

@@ -2,6 +2,21 @@
 
 A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. Kind serves a small pretrained language model on CPU. The Compose and browser experiments use synthetic workloads. No GPU, cloud account or model API is required.
 
+## Reproduce the benchmark
+
+[Measured results and trial breakdown](benchmarks/README.md) · [Raw evidence](benchmarks/results.json)
+
+Run `python3 benchmark.py` from the repository root with Python 3.9+ and no extra packages. The default run takes about three minutes. It creates a new `inferguard-benchmark/` folder containing a Markdown report and JSON event traces. Use a fresh output directory for each run.
+
+```sh
+python3 benchmark.py --rounds 10 --seed 42 --output inferguard-repeat
+python3 -m unittest -v test_benchmark
+```
+
+Each round shuffles the order of a healthy control and two process crashes. The supervisor retries the same failed request under both restart policies. A one-second wait can add several seconds to recovery because requests accumulate while the worker is offline. The seed controls the fault positions and trial order. OS scheduling still affects timings.
+
+The report separately scores the Compose investigator's decision rules on labeled synthetic inputs. A failed trial, missing recovery, unexpected restart or incorrect decision makes the command exit unsuccessfully. The [manual GitHub workflow](https://github.com/ReallySanidhya/InferGuard/actions/workflows/benchmark.yml) runs the experiment on Linux and saves the results as an artifact.
+
 ## Command center
 
 [Download InferGuard.html](https://raw.githubusercontent.com/ReallySanidhya/InferGuard/main/InferGuard.html) or extract it from the repository ZIP. Open the saved file directly in a browser. All scripts and styles are bundled for offline use.

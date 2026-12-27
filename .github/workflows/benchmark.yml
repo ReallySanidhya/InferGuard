@@ -1,0 +1,34 @@
+name: Subprocess benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Paired rounds including a healthy control
+        type: choice
+        options: ['2', '10', '20']
+        default: '10'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_benchmark
+      - name: Run paired trials
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: python3 benchmark.py --rounds "$ROUNDS"
+      - if: always()
+        run: |
+          if test -f inferguard-benchmark/README.md; then
+            sed "/^\[Raw trial/d" inferguard-benchmark/README.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inferguard-benchmark
+          path: inferguard-benchmark/
