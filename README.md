@@ -2,6 +2,21 @@
 
 A local reliability lab for inference infrastructure. Explore worker outages with Docker Compose, measure process restart policies with Python, or simulate configuration drift in a browser. Kind serves a small pretrained language model on CPU. The Compose and browser experiments use synthetic workloads. No GPU, cloud account or model API is required.
 
+## Command center
+
+[Download InferGuard.html](https://raw.githubusercontent.com/ReallySanidhya/InferGuard/main/InferGuard.html) or extract it from the repository ZIP. Open the saved file directly in a browser. All scripts and styles are bundled for offline use.
+
+- **Demo** runs a 12-second simulated outage, configuration change or traffic burst. Select a worker in the topology, use **Inject fault**, then open **View report** for before, during and after throughput. Generated samples are independent of the backend. Demo history lasts until reload.
+- **Live** reads the Compose lab. Run the commands below and visit [the local dashboard](http://127.0.0.1:8765). The Python bridge only serves the console, seven fixed Prometheus queries and the latest 100 local investigator reports. It never controls containers. Missing samples appear as chart gaps. Mean latency is summed request duration divided by completions over ten seconds. These metrics describe the Compose workers, not Kubernetes model inference.
+- **Incidents** supports search and export. Import JSON from the investigator to inspect evidence locally. Imported reports are kept separate from the demo and live feeds.
+
+```sh
+docker compose up -d --build
+python3 dashboard.py
+```
+
+To rebuild the React, TypeScript and React Flow console, use Node 24 and run `cd console && npm ci && npm run build`. The build updates the standalone file in the repository root. Run `npm test` in the console directory with Chrome installed for offline browser tests. The Recovery drill workflow also checks the live dashboard after the Compose experiments.
+
 ## Investigate a Compose incident
 
 The investigator uses SmolLM2 on CPU to choose two follow-up Prometheus queries. It can inspect recent queue depth, configuration changes, missed scrapes and counter resets. The second choice receives the first result. This is a bounded investigation with a rule-based diagnosis. The model cannot generate commands, authorize repairs or supply arbitrary queries.

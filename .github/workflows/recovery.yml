@@ -14,6 +14,15 @@ jobs:
       - run: node --test test.js
       - run: docker compose up -d --build
       - run: python3 smoke.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check offline drills and live dashboard
+        working-directory: console
+        run: |
+          npm ci
+          npm run build
+          IG_LIVE=1 npm test -- --workers=3
       - if: failure()
         run: docker compose logs --tail 80
       - if: always()
