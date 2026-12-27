@@ -44,7 +44,8 @@ test("mobile report import", async ({ page }) => {
   await expect(worker).toHaveValue("1");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: /Worker 02/ })).toHaveAttribute(
-    "aria-pressed", "true",
+    "aria-pressed",
+    "true",
   );
   await page.getByRole("button", { name: "Incidents" }).click();
   await page.locator("input[type=file]").setInputFiles({
@@ -61,7 +62,9 @@ test("mobile report import", async ({ page }) => {
       }),
     ),
   });
-  await expect(page.getByRole("heading", { name: "Imported reports" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Imported reports" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Configuration drift/ }).click();
   await expect(page.getByText("Local report")).toBeVisible();
 });
@@ -79,4 +82,49 @@ test("Compose telemetry and investigator history", async ({ page }) => {
   await page.locator(".row").click();
   await expect(page.getByRole("dialog")).toContainText("Recovery verified");
   await expect(page.getByRole("dialog")).toContainText("worker2");
+});
+
+import { readFileSync } from "node:fs";
+test("benchmark comparisons, mobile layout and raw exports", async ({
+  page,
+}) => {
+  const raw = JSON.parse(readFileSync("../benchmarks/results.json", "utf8"));
+  await page.goto(artifact);
+  await page.getByRole("button", { name: "Benchmarks" }).click();
+  await expect(page.locator(".plot button")).toHaveCount(raw.rounds);
+  await expect(page.locator(".stats")).toContainText("3,309.75 ms");
+  await page.getByRole("button", { name: /^Round 10,/ }).click();
+  await expect(page.locator(".pair")).toContainText("2,934.72 ms");
+  await page.getByLabel("Chart metric").selectOption("detection_ms");
+  await expect(page.locator(".pair .chosen")).toContainText("Detection");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel("Chart metric").selectOption("p95_ms");
+  await expect(page.locator(".pair .chosen")).toContainText("P95 latency");
+  await expect(page.locator(".pair")).toContainText("Request 87");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+  await page.getByLabel("Diagnosis worker").selectOption("worker3");
+  const outage = page.locator("details").filter({ hasText: "start:worker3" });
+  await outage.locator("summary").click();
+  await expect(outage.locator("p").first()).toContainText("worker3 is exited");
+  for (const name of ["Trials CSV", "Full JSON"]) {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", { name }).click();
+    const text = readFileSync(await (await pending).path(), "utf8");
+    if (name === "Full JSON") expect(JSON.parse(text)).toEqual(raw);
+    else {
+      const [header, ...rows] = text.split(/\r?\n/);
+      expect(rows).toEqual(
+        raw.trials.map((t) =>
+          header
+            .split(",")
+            .map((k) => t[k])
+            .join(","),
+        ),
+      );
+    }
+  }
+  await page.getByRole("button", { name: "Overview" }).click();
+  await expect(page.getByText("Service topology")).toBeVisible();
 });

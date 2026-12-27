@@ -45,6 +45,8 @@ import {
   type EventReport,
 } from "./data";
 import "./style.css";
+import { Benchmarks } from "./benchmarks";
+import { ChartColumn } from "lucide-react";
 
 const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toFixed(1));
 const local = location.protocol === "file:";
@@ -441,6 +443,7 @@ const steps = [
 ];
 function App() {
   const [mode, modeSet] = useState<Mode>(local ? "Demo" : "Live");
+  const [bench, setBench] = useState(false);
   const [history, showHistory] = useState(false),
     [search, filter] = useState("");
   const [samples, setSamples] = useState<(Sample | null)[]>(
@@ -591,8 +594,9 @@ function App() {
           </div>
           <nav>
             <button
-              className={!history ? "tab on" : "tab"}
+              className={!bench && !history ? "tab on" : "tab"}
               onClick={() => {
+                setBench(false);
                 if (mode === "Imported") switchMode("Demo");
                 showHistory(false);
               }}
@@ -601,277 +605,299 @@ function App() {
               Overview
             </button>
             <button
-              className={history ? "tab on" : "tab"}
-              onClick={() => showHistory(true)}
+              className={!bench && history ? "tab on" : "tab"}
+              onClick={() => {
+                setBench(false);
+                showHistory(true);
+              }}
             >
               <History size={16} />
               Incidents {incidents.length > 0 && <em>{incidents.length}</em>}
             </button>
+            <button
+              className={bench ? "tab on" : "tab"}
+              onClick={() => setBench(true)}
+            >
+              <ChartColumn size={16} /> Benchmarks
+            </button>
           </nav>
-          <div className="modes">
-            {(["Demo", "Live", "Imported"] as Mode[]).map(
-              (m) =>
-                (m !== "Imported" || records.Imported.length > 0) && (
-                  <button
-                    key={m}
-                    aria-pressed={m === mode}
-                    onClick={() =>
-                      m === "Live" && local ? open("help") : switchMode(m)
-                    }
-                  >
-                    {m === "Demo" ? (
-                      <FlaskConical size={14} />
-                    ) : m === "Live" ? (
-                      <Radio size={14} />
-                    ) : null}
-                    {m}
-                  </button>
-                ),
-            )}
-          </div>
+          {!bench && (
+            <div className="modes">
+              {(["Demo", "Live", "Imported"] as Mode[]).map(
+                (m) =>
+                  (m !== "Imported" || records.Imported.length > 0) && (
+                    <button
+                      key={m}
+                      aria-pressed={m === mode}
+                      onClick={() =>
+                        m === "Live" && local ? open("help") : switchMode(m)
+                      }
+                    >
+                      {m === "Demo" ? (
+                        <FlaskConical size={14} />
+                      ) : m === "Live" ? (
+                        <Radio size={14} />
+                      ) : null}
+                      {m}
+                    </button>
+                  ),
+              )}
+            </div>
+          )}
         </div>
       </header>
-      <main className="wrap">
-        <div className="title line">
-          <div>
-            <h1>{history ? "Incident history" : "Fleet overview"}</h1>
-            <p>
-              {mode === "Demo"
-                ? "Simulated traffic · No infrastructure changes"
-                : mode === "Imported"
-                  ? "Imported reports · Read only"
-                  : "Docker Compose · Read-only Prometheus feed"}
-              {!history && sample
-                ? " · " +
-                  (paused
-                    ? "Paused"
-                    : live
-                      ? "Updated " + time(sample.time)
-                      : active
-                        ? "2× playback"
-                        : "2 s samples")
-                : ""}
-            </p>
-          </div>
-          <div className="actions">
-            {history ? (
-              <button onClick={() => file.current?.click()}>
-                <FileUp size={16} />
-                Import reports
-              </button>
-            ) : live ? (
-              <button onClick={() => open("help")}>
-                <Database size={16} />
-                Connection
-              </button>
-            ) : (
-              <>
-                <button
-                  aria-label={paused ? "Resume" : "Pause"}
-                  onClick={() => pause(!paused)}
-                >
-                  {paused ? <Play size={16} /> : <Pause size={16} />}
-                </button>
-                <button
-                  className="primary"
-                  disabled={!!active}
-                  onClick={() => open("fault")}
-                >
-                  <Zap size={17} />
-                  {active ? "Drill running" : "Inject fault"}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-        <input
-          hidden
-          multiple
-          type="file"
-          accept=".json"
-          ref={file}
-          onChange={async (e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (!files.length) return;
-            try {
-              if (files.length > 100 || files.some((f) => f.size > 500000))
-                throw Error();
-              const items = normalize(
-                await Promise.all(
-                  files.map(async (f) => JSON.parse(await f.text())),
-                ),
-              );
-              save((prev) => ({
-                ...prev,
-                Imported: items.sort(
-                  (a, b) => Date.parse(b.utc) - Date.parse(a.utc),
-                ),
-              }));
-              switchMode("Imported");
-              filter("");
-              warn("");
-            } catch {
-              warn(
-                "Choose up to 100 investigator JSON reports under 500 KB each.",
-              );
-            }
-          }}
-        />
-        {warning && <p role="alert">{warning}</p>}
-        {history ? (
-          <section className="history">
-            <div className="line">
-              <h3>{mode} reports</h3>
-              <label>
-                <Search size={16} />
-                <input
-                  type="search"
-                  placeholder="Search incidents"
-                  value={search}
-                  onChange={(e) => filter(e.target.value)}
-                />
-              </label>
+      {bench ? (
+        <Benchmarks />
+      ) : (
+        <main className="wrap">
+          <div className="title line">
+            <div>
+              <h1>{history ? "Incident history" : "Fleet overview"}</h1>
+              <p>
+                {mode === "Demo"
+                  ? "Simulated traffic · No infrastructure changes"
+                  : mode === "Imported"
+                    ? "Imported reports · Read only"
+                    : "Docker Compose · Read-only Prometheus feed"}
+                {!history && sample
+                  ? " · " +
+                    (paused
+                      ? "Paused"
+                      : live
+                        ? "Updated " + time(sample.time)
+                        : active
+                          ? "2× playback"
+                          : "2 s samples")
+                  : ""}
+              </p>
             </div>
-            {!displayed.length && (
-              <div className="blank">
-                <History />
-                <h3>{search ? "No matches" : "No incidents yet"}</h3>
-                <p>
-                  {search
-                    ? "Try a different worker or status."
-                    : live
-                      ? "Run python3 investigate.py to save a report."
-                      : "Run a demo fault or import investigator JSON reports."}
-                </p>
+            <div className="actions">
+              {history ? (
+                <button onClick={() => file.current?.click()}>
+                  <FileUp size={16} />
+                  Import reports
+                </button>
+              ) : live ? (
+                <button onClick={() => open("help")}>
+                  <Database size={16} />
+                  Connection
+                </button>
+              ) : (
+                <>
+                  <button
+                    aria-label={paused ? "Resume" : "Pause"}
+                    onClick={() => pause(!paused)}
+                  >
+                    {paused ? <Play size={16} /> : <Pause size={16} />}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={!!active}
+                    onClick={() => open("fault")}
+                  >
+                    <Zap size={17} />
+                    {active ? "Drill running" : "Inject fault"}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          <input
+            hidden
+            multiple
+            type="file"
+            accept=".json"
+            ref={file}
+            onChange={async (e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (!files.length) return;
+              try {
+                if (files.length > 100 || files.some((f) => f.size > 500000))
+                  throw Error();
+                const items = normalize(
+                  await Promise.all(
+                    files.map(async (f) => JSON.parse(await f.text())),
+                  ),
+                );
+                save((prev) => ({
+                  ...prev,
+                  Imported: items.sort(
+                    (a, b) => Date.parse(b.utc) - Date.parse(a.utc),
+                  ),
+                }));
+                switchMode("Imported");
+                filter("");
+                warn("");
+              } catch {
+                warn(
+                  "Choose up to 100 investigator JSON reports under 500 KB each.",
+                );
+              }
+            }}
+          />
+          {warning && <p role="alert">{warning}</p>}
+          {history ? (
+            <section className="history">
+              <div className="line">
+                <h3>{mode} reports</h3>
+                <label>
+                  <Search size={16} />
+                  <input
+                    type="search"
+                    placeholder="Search incidents"
+                    value={search}
+                    onChange={(e) => filter(e.target.value)}
+                  />
+                </label>
               </div>
-            )}
-            {displayed.map((r, i) => (
-              <button className="row" key={i} onClick={() => open(r)}>
-                <Clock3 size={17} />
-                <b>
-                  {r.status === "saturation" && !r.simulated
-                    ? "Queue saturation"
-                    : label(r.status)}
-                </b>
-                <span>{new Date(r.utc).toLocaleString()}</span>
-                <span>{r.outcome}</span>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </section>
-        ) : !sample ? (
-          <section className="blank">
-            <Radio />
-            <h2>
-              {error ? "Waiting for live data" : "Connecting to Prometheus"}
-            </h2>
-            <p>{error}</p>
-            <button onClick={() => switchMode("Demo")}>Explore demo</button>
-          </section>
-        ) : (
-          <>
-            <div className="stats">
-              {[
-                ["Workers up", healthy, "/ 3", Server],
-                ["Throughput", fmt(sample.rate), "jobs/s", ChartNoAxesCombined],
-                ["Mean latency", fmt(sample.latency), "ms", Clock3],
-                ["Queue depth", sample.queue, "jobs", Layers],
-              ].map(([name, value, unit, Icon]) => (
-                <section className="stat" key={String(name)}>
-                  <div className="line">
-                    {String(name)}
-                    {React.createElement(Icon as typeof Server, { size: 18 })}
-                  </div>
-                  <strong>{String(value)}</strong> {String(unit)}
-                </section>
+              {!displayed.length && (
+                <div className="blank">
+                  <History />
+                  <h3>{search ? "No matches" : "No incidents yet"}</h3>
+                  <p>
+                    {search
+                      ? "Try a different worker or status."
+                      : live
+                        ? "Run python3 investigate.py to save a report."
+                        : "Run a demo fault or import investigator JSON reports."}
+                  </p>
+                </div>
+              )}
+              {displayed.map((r, i) => (
+                <button className="row" key={i} onClick={() => open(r)}>
+                  <Clock3 size={17} />
+                  <b>
+                    {r.status === "saturation" && !r.simulated
+                      ? "Queue saturation"
+                      : label(r.status)}
+                  </b>
+                  <span>{new Date(r.utc).toLocaleString()}</span>
+                  <span>{r.outcome}</span>
+                  <ChevronRight size={16} />
+                </button>
               ))}
-            </div>
-            <div className="middle">
-              <Fleet sample={sample} paused={paused} />
-              <section className="invest">
-                <div className="line">
-                  <h3>{live ? "Investigator" : "Recovery drill"}</h3>
-                  <small className={affected ? "pill attention" : "pill"}>
-                    {affected
-                      ? "Attention"
-                      : active
-                        ? "Verifying"
-                        : "Monitoring"}
-                  </small>
-                </div>
-                <div className="body">
-                  {active ? (
-                    <>
-                      <h2>{label(active.fault)}</h2>
-                      <p aria-live="polite">{verdict}</p>
-                      <ol>
-                        {steps.map((s, i) => (
-                          <li
-                            key={s}
-                            className={
-                              i === phase ? "doing" : i < phase ? "done" : ""
-                            }
-                          >
-                            <i>{i < phase ? <Check size={12} /> : i + 1}</i>
-                            {s}
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  ) : latest ? (
-                    <>
-                      <small>
-                        {live
-                          ? "LATEST SAVED REPORT"
-                          : "LAST SIMULATED INCIDENT"}
-                      </small>
-                      <h2>
-                        {latest.status === "saturation" && !latest.simulated
-                          ? "Queue saturation"
-                          : label(latest.status)}
-                      </h2>
-                      <p>{latest.reason}</p>
-                      <strong>{latest.outcome}</strong>
-                      <button className="view" onClick={() => open(latest)}>
-                        View report <ArrowUpRight size={16} />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="ready">
-                      {affected ? (
-                        <TriangleAlert size={30} />
-                      ) : (
-                        <ShieldCheck size={34} />
-                      )}
-                      <h2>{live ? "No saved reports" : "Ready for a drill"}</h2>
-                      <p>
-                        {live
-                          ? "Run python3 investigate.py to capture evidence from this fleet."
-                          : "Inject a simulated fault to follow detection, diagnosis and recovery."}
-                      </p>
-                      {!live && (
-                        <button onClick={() => open("fault")}>
-                          Choose scenario <ChevronRight size={15} />
-                        </button>
-                      )}
+            </section>
+          ) : !sample ? (
+            <section className="blank">
+              <Radio />
+              <h2>
+                {error ? "Waiting for live data" : "Connecting to Prometheus"}
+              </h2>
+              <p>{error}</p>
+              <button onClick={() => switchMode("Demo")}>Explore demo</button>
+            </section>
+          ) : (
+            <>
+              <div className="stats">
+                {[
+                  ["Workers up", healthy, "/ 3", Server],
+                  [
+                    "Throughput",
+                    fmt(sample.rate),
+                    "jobs/s",
+                    ChartNoAxesCombined,
+                  ],
+                  ["Mean latency", fmt(sample.latency), "ms", Clock3],
+                  ["Queue depth", sample.queue, "jobs", Layers],
+                ].map(([name, value, unit, Icon]) => (
+                  <section className="stat" key={String(name)}>
+                    <div className="line">
+                      {String(name)}
+                      {React.createElement(Icon as typeof Server, { size: 18 })}
                     </div>
-                  )}
-                </div>
-              </section>
-            </div>
-            <div className="charts">
-              <Chart samples={samples} field="rate" />
-              <Chart samples={samples} field="latency" />
-            </div>
-            <footer>
-              {live
-                ? "Mean latency includes queue time. Gaps indicate incomplete samples."
-                : "Demo mode uses generated measurements and scripted decisions. History lasts until you reload."}
-            </footer>
-          </>
-        )}
-      </main>
+                    <strong>{String(value)}</strong> {String(unit)}
+                  </section>
+                ))}
+              </div>
+              <div className="middle">
+                <Fleet sample={sample} paused={paused} />
+                <section className="invest">
+                  <div className="line">
+                    <h3>{live ? "Investigator" : "Recovery drill"}</h3>
+                    <small className={affected ? "pill attention" : "pill"}>
+                      {affected
+                        ? "Attention"
+                        : active
+                          ? "Verifying"
+                          : "Monitoring"}
+                    </small>
+                  </div>
+                  <div className="body">
+                    {active ? (
+                      <>
+                        <h2>{label(active.fault)}</h2>
+                        <p aria-live="polite">{verdict}</p>
+                        <ol>
+                          {steps.map((s, i) => (
+                            <li
+                              key={s}
+                              className={
+                                i === phase ? "doing" : i < phase ? "done" : ""
+                              }
+                            >
+                              <i>{i < phase ? <Check size={12} /> : i + 1}</i>
+                              {s}
+                            </li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : latest ? (
+                      <>
+                        <small>
+                          {live
+                            ? "LATEST SAVED REPORT"
+                            : "LAST SIMULATED INCIDENT"}
+                        </small>
+                        <h2>
+                          {latest.status === "saturation" && !latest.simulated
+                            ? "Queue saturation"
+                            : label(latest.status)}
+                        </h2>
+                        <p>{latest.reason}</p>
+                        <strong>{latest.outcome}</strong>
+                        <button className="view" onClick={() => open(latest)}>
+                          View report <ArrowUpRight size={16} />
+                        </button>
+                      </>
+                    ) : (
+                      <div className="ready">
+                        {affected ? (
+                          <TriangleAlert size={30} />
+                        ) : (
+                          <ShieldCheck size={34} />
+                        )}
+                        <h2>
+                          {live ? "No saved reports" : "Ready for a drill"}
+                        </h2>
+                        <p>
+                          {live
+                            ? "Run python3 investigate.py to capture evidence from this fleet."
+                            : "Inject a simulated fault to follow detection, diagnosis and recovery."}
+                        </p>
+                        {!live && (
+                          <button onClick={() => open("fault")}>
+                            Choose scenario <ChevronRight size={15} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
+              <div className="charts">
+                <Chart samples={samples} field="rate" />
+                <Chart samples={samples} field="latency" />
+              </div>
+              <footer>
+                {live
+                  ? "Mean latency includes queue time. Gaps indicate incomplete samples."
+                  : "Demo mode uses generated measurements and scripted decisions. History lasts until you reload."}
+              </footer>
+            </>
+          )}
+        </main>
+      )}
       {modal && (
         <Dialog
           title={
