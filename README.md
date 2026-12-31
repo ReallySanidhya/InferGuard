@@ -10,7 +10,7 @@ Open [the scenario picker](https://reallysanidhya.github.io/InferGuard/#drill) a
 
 The public demo runs in your browser with scripted decisions. Incident history resets on reload. The benchmark tab displays recorded local experiments. Live Prometheus monitoring requires the local Compose lab. The Pages workflow builds and tests the console, then publishes only the bundled HTML.
 
-## Reproduce the benchmark
+## Reproduce the benchmark. 
 
 [Measured results and trial breakdown](benchmarks/README.md) · [Raw evidence](benchmarks/results.json)
 
